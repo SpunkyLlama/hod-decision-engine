@@ -282,8 +282,6 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
 /* ── Commissioner sub-tab ─────────────────────────────────── */
 .comm-lock-box{text-align:center;padding:40px 20px}
 .comm-lock-icon{font-size:36px;margin-bottom:12px}
-.comm-passkey-input{background:#0d1117;border:2px solid #252f40;border-radius:6px;color:#c0c4d4;font-size:13px;padding:8px 14px;width:200px;text-align:center;letter-spacing:2px}
-.comm-passkey-input:focus{outline:none;border-color:#2a78d6}
 .comm-section{margin-bottom:20px}
 .comm-section-title{font-size:11px;font-weight:700;color:#f5a742;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px;border-left:3px solid #f5a742;padding-left:8px}
 .comm-table{width:100%;border-collapse:collapse;font-size:11px}
@@ -359,10 +357,17 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
   color:#7a90aa;cursor:pointer;transition:all .15s;white-space:nowrap}
 .cd-atab:hover{color:#cdd6e8}
 .cd-atab.active{color:#e8f0fe;border-bottom-color:#2a78d6;font-weight:600}
+/* Edit controls exist only for a signed-in commissioner. The database enforces this; the CSS just keeps the page honest. */
+body:not(.is-comm) .comm-only{display:none!important}
+body.is-comm .viewer-only{display:none!important}
 
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"
+  integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+  integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+  integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -375,6 +380,8 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
   <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
     <span style="font-size:10px;color:#7a8ea8" id="dataAge"></span>
     <button class="btn btn-secondary" id="testConnBtn" style="font-size:11px;padding:5px 12px">Connect</button>
+    <span role="status" style="font-size:10px;color:#7a8ea8;max-width:340px" id="authLabel"></span>
+    <button class="btn btn-secondary" id="authBtn" onclick="authButton()" title="Commissioners only. Everyone can view without signing in." style="font-size:11px;padding:5px 12px">Commissioner sign-in</button>
   </div>
 </div>
 
@@ -407,7 +414,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
         <tr><td style="padding:4px 0;color:#c0c4d4;font-weight:600;white-space:nowrap;vertical-align:top">⚖ Trade Analysis</td><td style="padding:4px 0 4px 10px;color:#9aaabb">Pareto value · bias check · format premium · owner profiles · feedback</td></tr>
         <tr><td style="padding:4px 0;color:#c0c4d4;font-weight:600;white-space:nowrap;vertical-align:top">📋 Contracts</td><td style="padding:4px 0 4px 10px;color:#9aaabb">FA extension decisions · keep / release / auction · 3-yr salary outlook</td></tr>
         <tr><td style="padding:4px 0;color:#c0c4d4;font-weight:600;white-space:nowrap;vertical-align:top">📊 League Intel</td><td style="padding:4px 0 4px 10px;color:#9aaabb">Surplus value · format premiums · cap health · dynasty risk scatter</td></tr>
-        <tr><td style="padding:4px 0;color:#c0c4d4;font-weight:600;white-space:nowrap;vertical-align:top">⚙ Configure</td><td style="padding:4px 0 4px 10px;color:#9aaabb">Supabase credentials · prospect CSV upload · commissioner (passkey)</td></tr>
+        <tr><td style="padding:4px 0;color:#c0c4d4;font-weight:600;white-space:nowrap;vertical-align:top">⚙ Configure</td><td style="padding:4px 0 4px 10px;color:#9aaabb">Supabase credentials · prospect CSV upload · commissioner tools (sign-in)</td></tr>
       </table>
     </div>
     <!-- Right: Scoring & Key Concepts -->
@@ -647,7 +654,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
   <div class="ta-subnav">
     <button class="ta-stab active" data-stapanel="sta-diagnostic" onclick="switchStaTab(this)">⚖ Trade Diagnostic</button>
     <button class="ta-stab" data-stapanel="sta-profiles" onclick="switchStaTab(this)">👤 Owner Profiles</button>
-    <button class="ta-stab-lock" id="commLockBtn" title="Commissioner access" onclick="handleCommLock()">🔒</button>
+    <button class="ta-stab-lock comm-only" id="commLockBtn" title="Commissioner tools" onclick="openCommTab()">🔓</button>
   </div>
 
   <!-- ══ SUB-PANEL: TRADE DIAGNOSTIC ════════════════════════ -->
@@ -720,7 +727,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
           <!-- Profile questions injected here by loadProfileData() -->
         </div>
         <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
-          <button class="btn btn-secondary" id="saveProfileBtn" style="font-size:11px;padding:5px 12px;display:none">💾 Save Intel</button>
+          <button class="btn btn-secondary comm-only" id="saveProfileBtn" style="font-size:11px;padding:5px 12px;display:none">💾 Save Intel</button>
           <span id="profileSaved" style="display:none;font-size:11px;color:#4ade80"></span>
         </div>
       </div>
@@ -732,11 +739,11 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
     <div class="cp-context-header" id="cpContextHeader">COUNTERPARTY CONTEXT</div>
     <div class="cp-rep-row">
       <span class="cp-rep-label">Trading Reputation</span>
-      <button class="cp-rep-btn" onclick="adjustRep(-5)" title="Lower rep">−</button>
+      <button class="cp-rep-btn comm-only" onclick="adjustRep(-5)" title="Lower rep">−</button>
       <div class="cp-rep-track" style="margin:0 4px">
         <div class="cp-rep-fill" id="cpRepFill" style="width:50%;background:#4ade80"></div>
       </div>
-      <button class="cp-rep-btn" onclick="adjustRep(+5)" title="Raise rep">+</button>
+      <button class="cp-rep-btn comm-only" onclick="adjustRep(+5)" title="Raise rep">+</button>
       <span class="cp-rep-score" id="cpRepScore">Neutral · 50</span>
     </div>
     <div class="cp-info-grid">
@@ -933,7 +940,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
     <div id="tradeRec" style="display:none;padding:12px;border-radius:6px;background:#0a1210;border:1px solid #1a4228;font-size:11px;color:#4ade80;line-height:1.8"></div>
 
     <!-- Post-trade feedback -->
-    <div id="tradeFeedbackSection" style="display:none;margin-top:14px;padding:14px;border-radius:8px;background:#0d1117;border:2px solid #1e2535">
+    <div id="tradeFeedbackSection" class="comm-only" style="display:none;margin-top:14px;padding:14px;border-radius:8px;background:#0d1117;border:2px solid #1e2535">
       <div style="font-size:11px;font-weight:700;color:#9aaabb;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;border-left:3px solid #f5a742;padding-left:8px">📝 Log Trade Outcome</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
         <div>
@@ -966,7 +973,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
       </div>
     </div>
     <div style="margin-top:10px">
-      <button class="btn btn-secondary" id="logOutcomeBtn" style="display:none;font-size:11px;padding:5px 12px;color:#f5a742;border-color:#4a3a10" onclick="document.getElementById('tradeFeedbackSection').style.display='block';document.getElementById('logOutcomeBtn').style.display='none'">📝 Log Trade Outcome</button>
+      <button class="btn btn-secondary comm-only" id="logOutcomeBtn" style="display:none;font-size:11px;padding:5px 12px;color:#f5a742;border-color:#4a3a10" onclick="document.getElementById('tradeFeedbackSection').style.display='block';document.getElementById('logOutcomeBtn').style.display='none'">📝 Log Trade Outcome</button>
     </div>
   </div>
 
@@ -1022,7 +1029,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
           <option value="TURNPIKE">Turnpike Dirtbags (R)</option>
           <option value="YAUTJA">Yautja (R)</option>
         </select>
-        <button class="btn btn-secondary" onclick="opSaveProfile()" style="font-size:11px;padding:5px 12px">💾 Save</button>
+        <button class="btn btn-secondary comm-only" onclick="opSaveProfile()" style="font-size:11px;padding:5px 12px">💾 Save</button>
         <span id="opSaveStatus" style="font-size:11px;display:none"></span>
       </div>
 
@@ -1167,7 +1174,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
           </div>
         </div>
         <div style="margin-top:12px">
-          <button class="btn btn-primary" onclick="opSaveSelfProfile()" style="font-size:11px;padding:6px 16px">💾 Save My Profile</button>
+          <button class="btn btn-primary comm-only" onclick="opSaveSelfProfile()" style="font-size:11px;padding:6px 16px">💾 Save My Profile</button>
           <span id="opSelfSaveStatus" style="font-size:11px;margin-left:8px;display:none"></span>
         </div>
       </div><!-- /op-panel-self -->
@@ -1176,18 +1183,8 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
 
   <!-- ══ SUB-PANEL: COMMISSIONER ════════════════════════════ -->
   <div id="sta-commissioner" class="sta-panel">
-    <!-- Lock screen (default) -->
-    <div id="commLockScreen" class="comm-lock-box">
-      <div class="comm-lock-icon">🔐</div>
-      <div style="font-size:12px;color:#8a9ab0;margin-bottom:12px">Commissioner access required</div>
-      <input type="password" id="commPasskeyInput" class="comm-passkey-input" placeholder="enter passkey" onkeydown="if(event.key==='Enter')checkCommPass()">
-      <div style="margin-top:10px">
-        <button class="btn btn-primary" onclick="checkCommPass()" style="font-size:11px;padding:6px 20px">Unlock</button>
-      </div>
-      <div id="commPassErr" style="font-size:11px;color:#f57373;margin-top:8px;display:none">Incorrect passkey</div>
-    </div>
-    <!-- Commissioner dashboard (unlocked) -->
-    <div id="commDashboard" style="display:none">
+    <!-- Commissioner dashboard -->
+    <div id="commDashboard" class="comm-only">
       <div class="section">
         <!-- Cap limit editor -->
         <div class="comm-section">
@@ -1214,26 +1211,13 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
 </div><!-- /panel-ta -->
 <div class="panel" id="panel-cd">
 
-  <!-- Passkey gate -->
-  <div id="cd-lock" style="display:none;background:#0b1627;border:1px solid #1a2840;
-    border-radius:8px;padding:24px;max-width:360px;margin:20px auto;text-align:center">
-    <div style="font-size:24px;margin-bottom:8px">🔒</div>
-    <div style="font-size:14px;font-weight:600;color:#e8f0fe;margin-bottom:6px">Admin Area</div>
-    <div style="font-size:12px;color:#7a90aa;margin-bottom:14px">League view and file upload</div>
-    <input type="password" id="cdKeyInput" placeholder="Passkey"
-      style="background:#07101e;border:1px solid #1a2840;color:#cdd6e8;padding:8px 12px;
-      border-radius:5px;width:100%;font-size:13px;margin-bottom:8px"
-      onkeydown="if(event.key==='Enter')checkCdKey()">
-    <button onclick="checkCdKey()"
-      style="background:#2a78d6;border:none;color:#fff;padding:8px 0;border-radius:5px;
-      cursor:pointer;font-size:13px;width:100%">Unlock</button>
-    <div id="cdKeyErr" style="color:#f87171;font-size:11px;margin-top:6px;display:none">Incorrect passkey</div>
-  </div>
-
   <!-- Owner view -->
   <div id="cd-owner">
     <!-- Auto-save notice -->
-    <div style="font-size:10px;color:#7a90aa;margin-bottom:10px;display:flex;align-items:center;gap:6px">
+    <div class="viewer-only" style="font-size:11px;color:#7a90aa;margin-bottom:10px">
+      👁 View only. A commissioner records Keep / Release decisions — send yours to them.
+    </div>
+    <div class="comm-only" style="font-size:10px;color:#7a90aa;margin-bottom:10px;display:flex;align-items:center;gap:6px">
       <span style="background:rgba(74,222,128,.12);border:1px solid #4ade80;color:#4ade80;
         padding:2px 8px;border-radius:10px;font-size:10px">✓ Auto-save</span>
       Each decision saves instantly to the server — no submit button needed.
@@ -1256,11 +1240,14 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
       <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Savings vs Max</div>
         <div style="font-size:14px;font-weight:600;color:#4ade80" id="cd-savings">$0M</div></div>
       <div style="margin-left:auto;display:flex;gap:8px">
-        <button onclick="cdShowAdminGate()"
+        <button id="cdReleaseDroppedBtn" class="comm-only" onclick="cdReleaseDropped()"
+          style="background:#1a0808;border:1px solid #f87171;color:#f87171;
+          padding:5px 12px;border-radius:5px;font-size:11px;cursor:pointer;display:none"></button>
+        <button class="comm-only" onclick="cdShowAdmin()"
           style="background:#0f1e35;border:1px solid #1a2840;color:#7a90aa;
           padding:5px 12px;border-radius:5px;font-size:11px;cursor:pointer"
           title="Commissioner upload & league view">
-          🔒 Admin
+          ⚙ Admin
         </button>
         <button onclick="cdExportMy()"
           style="background:#0f1e35;border:1px solid #1a2840;color:#7a90aa;
@@ -1291,7 +1278,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
   </div>
 
   <!-- Admin view -->
-  <div id="cd-admin" style="display:none">
+  <div id="cd-admin" class="comm-only" style="display:none">
     <div style="display:flex;border-bottom:1px solid #1a2840;margin-bottom:14px">
       <div class="cd-atab active" data-atab="league">🌐 League View</div>
       <div class="cd-atab" data-atab="upload">📊 Upload File</div>
@@ -1330,7 +1317,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid #1a2840">
       <button onclick="cdLock()"
         style="background:none;border:1px solid #445;color:#7a90aa;
-        padding:4px 12px;border-radius:5px;font-size:11px;cursor:pointer">🔒 Lock Admin</button>
+        padding:4px 12px;border-radius:5px;font-size:11px;cursor:pointer">← Back to decisions</button>
     </div>
   </div>
 
@@ -1558,22 +1545,13 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
   </div>
   <div class="admin-body" id="adminBody">
 
-    <!-- Passkey gate for cfg admin -->
-    <div id="cfgAdminGate" style="padding:16px;text-align:center">
-      <div style="font-size:12px;color:#7a90aa;margin-bottom:10px">🔒 Passkey required for admin tools</div>
-      <div style="display:flex;gap:8px;justify-content:center;align-items:center">
-        <input type="password" id="cfgPasskeyInput" placeholder="Passkey"
-          style="background:#07101e;border:1px solid #1a2840;color:#cdd6e8;padding:6px 10px;
-          border-radius:5px;font-size:12px;width:160px"
-          onkeydown="if(event.key==='Enter')checkCfgKey()">
-        <button onclick="checkCfgKey()"
-          style="background:#2a78d6;border:none;color:#fff;padding:6px 14px;border-radius:5px;cursor:pointer;font-size:12px">Unlock</button>
-      </div>
-      <div id="cfgKeyErr" style="color:#f87171;font-size:11px;margin-top:6px;display:none">Incorrect passkey</div>
+    <div class="viewer-only" style="padding:16px;text-align:center">
+      <div style="font-size:12px;color:#7a90aa;margin-bottom:10px">🔒 Commissioner sign-in required for admin tools</div>
+      <button class="btn btn-primary" onclick="openSignIn()" style="font-size:12px;padding:6px 14px">Sign in with Discord</button>
     </div>
 
-    <!-- Admin content (hidden until unlocked) -->
-    <div id="cfgAdminBody" style="display:none">
+    <!-- Admin content -->
+    <div id="cfgAdminBody" class="comm-only">
 
       <!-- Contract Decisions Upload -->
       <div class="section" style="border-top:1px solid #1a2840;margin-top:0;padding-top:16px">
@@ -1582,7 +1560,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
         </div>
         <div style="font-size:11px;color:#8a9ab0;margin-bottom:12px;line-height:1.7">
           Upload <strong style="color:#fbbf24">HoD_UpdatedSalary_*.xlsx</strong> to load all 28 teams' FA and Minor
-          contract decisions into Supabase. Owners can then make Keep/Release decisions in the Contracts tab.
+          contract decisions into Supabase. Commissioners then record Keep/Release decisions in the Contracts tab.
         </div>
         <div style="border:2px dashed #1a2840;border-radius:8px;padding:20px;text-align:center;color:#7a90aa;cursor:pointer;margin-bottom:10px"
           id="cfgContractDrop"
@@ -1641,7 +1619,7 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
             </tr>
           </thead>
           <tbody id="cfgCapBody">
-            <tr><td colspan="4" style="color:#5a7a9a;padding:12px;text-align:center">Unlock admin to load cap settings</td></tr>
+            <tr><td colspan="4" style="color:#5a7a9a;padding:12px;text-align:center">Loading cap settings…</td></tr>
           </tbody>
         </table>
         <div style="margin-top:8px;display:flex;align-items:center;gap:10px">
@@ -1687,7 +1665,10 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
 </div>
 <script>
 // ══ STATE ════════════════════════════════════════════════════
-const S = { url:'', key:'', connected:false, myTeam:'BDE' };
+const S = { url:'', key:'', connected:false, myTeam:'BDE', token:null, tokenBase:'', isComm:false };
+// Database text must pass through esc() before it goes into innerHTML or a quoted attribute.
+const ESC_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'};
+function esc(v) { return String(v ?? '').replace(/[&<>"'`]/g, c => ESC_MAP[c]); }
 const profState = {horizon:null,year:null,asset:null,need:null,risk:null,injury:null,cap:null,motivation:null,response:null,history:null};
 const selfState = {horizon:'short',year:'2026',asset:'active_mlb',need:'hitting',risk:'either',injury:'accept_discount'};
 let currentMode = 'counterparty';
@@ -1862,73 +1843,170 @@ function goStep(n) { goPanel('panel-'+n); }
 
 // ══ SUPABASE HELPERS ═════════════════════════════════════════
 function sbBase() { return S.url || document.getElementById('sbUrl').value.trim(); }
-function sbBearer() { return S.token || sbKey(); }  // signed out: anon key, so reads still work
+// Only a confirmed commissioner's token is used, and only against the project it came from.
+// Everyone else reads with the public key.
+function sbBearer() { return (S.isComm && S.token && S.tokenBase === sbBase()) ? S.token : sbKey(); }
 function myTeam() {
   const sel = document.getElementById('myTeamSelect');
   return (sel && sel.value) ? sel.value : (S.myTeam || 'BDE');
 }
 function sbKey()  { return S.key  || document.getElementById('sbKey').value.trim(); }
-function sbH(extra) {
-  const k = sbKey();
-  const base = {'Content-Type':'application/json', apikey:k, Authorization: 'Bearer '+sbBearer(), 'Prefer':'return=minimal'};
-  return Object.assign(base, extra||{});
+// Every table and function request goes through here so the token is fresh (they last an hour).
+async function sbFetch(url, opts) {
+  if (S.isComm) await authRefresh();
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers,
+    {apikey:sbKey(), Authorization:'Bearer '+sbBearer()});
+  return fetch(url, Object.assign({}, opts, {headers}));
 }
 function sbU(table, q) { return sbBase()+'/rest/v1/'+table+(q?'?'+q:''); }
-const sbSelect = (t,q)    => fetch(sbU(t,q), {method:'GET',   headers:sbH()});
-const sbPatch  = (t,f,p)  => fetch(sbU(t,f), {method:'PATCH', headers:sbH(), body:JSON.stringify(p)});
-const sbInsert = (t,p,res)=> fetch(sbU(t),   {method:'POST',  headers:sbH({'Prefer':'resolution='+(res||'ignore-duplicates')+',return=minimal'}), body:JSON.stringify(p)});
-const sbUpsert = (t,p)    => sbInsert(t, p, 'merge-duplicates');
-// fantrax-schema GET — used for owner_profiles, trading_reputation, team_map
-const sbGet = (t,q) => {
-  const k = sbKey();
-  return fetch(sbBase()+'/rest/v1/'+t+(q?'?'+q:''), {
-    method:'GET',
-    headers:{apikey:k, Authorization:'Bearer '+sbBearer(), 'Accept-Profile':'fantrax'}
-  });
-};
-// fantrax-schema PATCH
-const sbFantraxPatch = (t,f,p) => {
-  const k = sbKey();
-  return fetch(sbBase()+'/rest/v1/'+t+(f?'?'+f:''), {
-    method:'PATCH',
-    headers:{apikey:k, Authorization:'Bearer '+sbBearer(), 'Content-Type':'application/json',
-             'Content-Profile':'fantrax','Accept-Profile':'fantrax','Prefer':'return=minimal'},
-    body: JSON.stringify(p)
-  });
-};
-// fantrax-schema POST/upsert
-const sbFantraxPost = (t,p) => {
-  const k = sbKey();
-  return fetch(sbBase()+'/rest/v1/'+t, {
-    method:'POST',
-    headers:{apikey:k, Authorization:'Bearer '+sbBearer(), 'Content-Type':'application/json',
-             'Content-Profile':'fantrax','Accept-Profile':'fantrax',
-             'Prefer':'resolution=merge-duplicates,return=minimal'},
-    body: JSON.stringify(p)
-  });
-};
-// For fantrax schema writes (prospect upload) — uses Content-Profile header
-function sbFantraxInsert(table, payload) {
-  const k = sbKey();
-  return fetch(sbBase()+'/rest/v1/'+table, {
-    method:'POST',
-    headers:{'Content-Type':'application/json', apikey:k, Authorization:'Bearer '+sbBearer(),
-             'Content-Profile':'fantrax', 'Prefer':'resolution=merge-duplicates,return=minimal'},
-    body: JSON.stringify(payload)
-  });
+const sbSelect = (t,q) => sbFetch(sbU(t,q), {method:'GET'});
+// fantrax-schema GET — used for owner_profiles, trading_reputation, team_map, trade_feedback
+const sbGet = (t,q) => sbFetch(sbU(t,q), {method:'GET', headers:{'Accept-Profile':'fantrax'}});
+
+// ── Writes ──────────────────────────────────────────────────
+// Always resolves to {ok, error, data}. ok means the database returned the rows it changed:
+// an update blocked by row-level security answers 200 with no rows, which is not a save.
+function sbErrorText(status, body) {
+  if (status === 401) return 'Session expired — sign in again';
+  if (status === 403 || (body && body.code === '42501')) return 'Not allowed — commissioners only';
+  return (body && body.message) || 'HTTP '+status;
+}
+async function sbWrite(method, table, query, payload, opts) {
+  const o = opts || {};
+  if (!S.isComm) return {ok:false, error:'Sign in as a commissioner to save'};
+  const headers = {Prefer:(o.merge?'resolution=merge-duplicates,':'')+'return=representation'};
+  if (o.schema) { headers['Content-Profile'] = o.schema; headers['Accept-Profile'] = o.schema; }
+  try {
+    const r = await sbFetch(sbU(table, query), {method, headers, body:JSON.stringify(payload)});
+    const data = await r.json().catch(()=>null);
+    if (!r.ok) return {ok:false, error:sbErrorText(r.status, data)};
+    const want = Array.isArray(payload) ? payload.length : 1;
+    const got = Array.isArray(data) ? data.length : 0;
+    if (got < want) return {ok:false, error:got ? 'Only '+got+' of '+want+' rows saved' : 'Nothing was saved — no matching row, or not allowed'};
+    return {ok:true, data};
+  } catch(e) { return {ok:false, error:'Network error — '+e.message}; }
+}
+const sbPatch  = (t,f,p) => sbWrite('PATCH', t, f, p);
+const sbUpsert = (t,p)   => sbWrite('POST',  t, '', p, {merge:true});
+const sbFantraxPatch  = (t,f,p) => sbWrite('PATCH', t, f, p, {schema:'fantrax'});
+const sbFantraxInsert = (t,p)   => sbWrite('POST',  t, '', p, {schema:'fantrax'});
+const sbFantraxUpsert = (t,p)   => sbWrite('POST',  t, '', p, {schema:'fantrax', merge:true});
+// RPC call — routes through public schema
+async function sbRpc(fn, args) {
+  if (!S.isComm) return {ok:false, error:'Sign in as a commissioner to save'};
+  try {
+    const r = await sbFetch(sbBase()+'/rest/v1/rpc/'+fn, {method:'POST', body:JSON.stringify(args)});
+    const data = await r.json().catch(()=>null);
+    return r.ok ? {ok:true, data} : {ok:false, error:sbErrorText(r.status, data)};
+  } catch(e) { return {ok:false, error:'Network error — '+e.message}; }
 }
 
-
-// RPC call — routes through public schema (bypasses schema restriction)
-function sbRpc(fn, args) {
-  const k = sbKey();
-  return fetch(sbBase()+'/rest/v1/rpc/'+fn, {
-    method: 'POST',
-    headers: {'Content-Type':'application/json', apikey:k, Authorization:'Bearer '+sbBearer()},
-    body: JSON.stringify(args)
+// ══ SIGN-IN ══════════════════════════════════════════════════
+// Hiding controls is a convenience. The database decides who can write.
+let authClient = null, authEmail = '', authNotice = '';   // authNotice: why the last sign-in failed
+function authInit() {
+  if (typeof supabase === 'undefined') {
+    document.getElementById('authBtn').disabled = true;
+    document.getElementById('authLabel').textContent = 'Sign-in unavailable';
+    return;
+  }
+  S.tokenBase = S.url;
+  authNotice = authReturnError();
+  // PKCE: Discord sends back a one-time code, so the session token never appears in the address bar.
+  authClient = supabase.createClient(S.url, S.key, {auth:{flowType:'pkce', detectSessionInUrl:true}});
+  authClient.auth.initialize().then(({ error }) => {
+    if (error) { console.error('[sign-in]', error); authSay('Sign-in did not finish — try again'); }
+  });
+  authClient.auth.onAuthStateChange((event, session) => {
+    // Supabase warns against awaiting its own calls inside this callback, so defer the check.
+    setTimeout(() => authApply(session, event), 0);
   });
 }
-
+function authSay(msg) {
+  authNotice = msg;
+  document.getElementById('authLabel').textContent = msg;
+}
+// Reads and clears an error that a failed sign-in left in the address. The wording is ours:
+// anyone can craft a link, so text from the address is never shown.
+function authReturnError() {
+  const u = new URL(location.href), h = new URLSearchParams(u.hash.slice(1));
+  const get = k => u.searchParams.get(k) || h.get(k);
+  if (!get('error') && !get('error_code')) return '';
+  const code = get('error_code') || get('error');
+  console.error('[sign-in]', code, get('error_description'));
+  ['error','error_code','error_description','sb'].forEach(k => u.searchParams.delete(k));
+  u.hash = '';
+  history.replaceState(null, '', u);
+  if (code === 'signup_disabled') return 'That Discord account is not set up for this site';
+  if (code === 'access_denied') return 'Discord sign-in was cancelled or refused';
+  return 'Discord sign-in failed — try again';
+}
+async function authRefresh() {
+  if (!authClient) return;
+  const { data } = await authClient.auth.getSession();   // renews an expired token
+  S.token = data.session ? data.session.access_token : null;
+}
+// Returns true, false, or null when the check itself failed.
+async function authIsCommissioner(token) {
+  try {
+    const r = await fetch(S.tokenBase+'/rest/v1/rpc/is_commissioner', {method:'POST',
+      headers:{'Content-Type':'application/json', apikey:S.key, Authorization:'Bearer '+token}, body:'{}'});
+    return r.ok ? (await r.json()) === true : null;
+  } catch(e) { return null; }
+}
+async function authApply(session, event) {
+  const token = session ? session.access_token : null;
+  S.token = token;
+  if (event === 'TOKEN_REFRESHED' && S.isComm) return;
+  const was = S.isComm;
+  const answer = token ? await authIsCommissioner(token) : false;
+  // A sign-out or newer token may have arrived while the check ran.
+  if (S.token !== token) return;
+  S.isComm = answer === true;
+  authEmail = session && session.user ? session.user.email : '';
+  document.getElementById('authBtn').textContent = token ? 'Sign out' : 'Commissioner sign-in';
+  if (token) authNotice = '';
+  document.getElementById('authLabel').textContent = !token ? authNotice
+    : S.isComm ? authEmail+' · commissioner'
+    : answer === null ? authEmail+' · could not confirm commissioner access — view only'
+    : authEmail+' · not a commissioner — view only';
+  document.body.classList.toggle('is-comm', S.isComm);
+  if (S.isComm && !was) {
+    if (!S.connected) await testConn();
+    cfgLoadCapSettings();
+    if (document.getElementById('sta-commissioner').classList.contains('active')) loadCommDashboard();
+  }
+  if (!S.isComm && was) {
+    // Leave nothing commissioner-only on screen or in the page.
+    document.getElementById('commFeedbackBody').textContent = '';
+    cdLock();
+    if (document.getElementById('sta-commissioner').classList.contains('active')) {
+      document.getElementById('sta-commissioner').classList.remove('active');
+      switchStaTab(document.querySelector('[data-stapanel="sta-diagnostic"]'));
+    }
+  }
+  if (S.isComm !== was && document.getElementById('panel-cd').classList.contains('active')) cdRender();
+}
+async function openSignIn() {
+  if (S.token) return;   // signed in without commissioner access: the label already says so
+  if (!authClient) { authSay('Sign-in is unavailable — reload the page'); return; }
+  if (!location.protocol.startsWith('http')) { authSay('Sign-in works only on the published site, not on a downloaded copy'); return; }
+  authSay('Opening Discord…');
+  try {
+    // Check first: if Discord is not switched on, Supabase would show a page of raw JSON.
+    const r = await fetch(S.tokenBase+'/auth/v1/settings', {headers:{apikey:S.key}});
+    const on = r.ok && ((await r.json()).external || {}).discord;
+    if (!on) { authSay('Discord sign-in is not switched on yet'); return; }
+    const { error } = await authClient.auth.signInWithOAuth({
+      provider:'discord', options:{redirectTo: location.origin+location.pathname}});
+    if (error) authSay('Discord sign-in failed: '+error.message);
+  } catch(e) { authSay('Could not reach sign-in — check your connection'); }
+}
+async function authButton() {
+  if (!S.token) { openSignIn(); return; }
+  const { error } = await authClient.auth.signOut({scope:'local'});
+  if (error) document.getElementById('authLabel').textContent = 'Sign-out failed: '+error.message;
+}
 // ══ CONNECTION ═══════════════════════════════════════════════
 async function testConn() {
   const url = document.getElementById('sbUrl').value.trim();
@@ -1962,7 +2040,7 @@ async function testConn() {
     const isCors = e.message.includes('Failed to fetch') || e.name==='TypeError';
     res.innerHTML = '<span style="color:#f57373">✗ '+(isCors
       ? 'Cannot reach Supabase — if using Claude preview, download and open locally'
-      : e.message)+'</span>';
+      : esc(e.message))+'</span>';
   }
 }
 
@@ -2002,7 +2080,7 @@ function log(msg, cls) {
   const el = document.getElementById('logBox');
   if(el) el.style.display='block';
   if(!el) return;
-  el.innerHTML += '<div class="'+(cls||'log-info')+'">'+new Date().toLocaleTimeString()+' — '+msg+'</div>';
+  el.innerHTML += '<div class="'+(cls||'log-info')+'">'+new Date().toLocaleTimeString()+' — '+esc(msg)+'</div>';
   el.scrollTop = el.scrollHeight;
 }
 function prog(pct) { document.getElementById('progFill').style.width=pct+'%'; }
@@ -2266,7 +2344,7 @@ function renderGapTable(gaps, cpGaps, cpKey, opts) {
     }
 
     return '<tr>'
-      +'<td>'+g.category+'</td>'
+      +'<td>'+esc(g.category)+'</td>'
       +'<td style="color:#f5a742">'+(mult>0?'+':'')+mult+'</td>'
       +'<td><span class="rb '+rCls+'">#'+rank+'</span></td>'
       +'<td>'+bdeP.toLocaleString(undefined,{maximumFractionDigits:0})+'</td>'
@@ -2350,13 +2428,13 @@ async function loadRoster(teamKey, posFilters, listId, side) {
         : '';
       return '<div class="player-card '+cls+'" data-player="'+encodeURIComponent(JSON.stringify(p))+'" data-side="'+side+'">'
         +'<div class="pc-check '+checkCls+'">'+checkVal+'</div>'
-        +'<div class="pc-name">'+p.player_name+contractBadge+'</div>'
-        +'<div class="pc-pos" style="font-size:10px;color:#7a8ea8">'+p.position+'</div>'
+        +'<div class="pc-name">'+esc(p.player_name)+contractBadge+'</div>'
+        +'<div class="pc-pos" style="font-size:10px;color:#7a8ea8">'+esc(p.position)+'</div>'
         +(()=>{
           const scPts = scenarioPts(p);
           const method = p.proj_method || 'PACE';
           const badge = method==='FV'?'🔭':method==='BLEND'?'⚖️':'';
-          const fvTag = p.fv_numeric ? ' FV'+p.fv_numeric : '';
+          const fvTag = p.fv_numeric ? ' FV'+esc(p.fv_numeric) : '';
           const range = p.pts_min&&p.pts_max
             ? '<span style="font-size:9px;color:#7a8ea8"> ('+Math.round(parseFloat(p.pts_min))
               +'–'+Math.round(parseFloat(p.pts_max))+')</span>'
@@ -2366,7 +2444,7 @@ async function loadRoster(teamKey, posFilters, listId, side) {
           const ffIcon = ff.includes('BB_BOOST')?'💧':ff.includes('K_BOOST')?'⚡':
             ff.includes('K_PENALTY')?'📉':ff.includes('CMD_BONUS')?'🎯':'';
           const fmtBadge = ffIcon
-            ? '<span style="font-size:9px;margin-left:3px;opacity:.7" title="'+ff+'">'+ffIcon+'</span>'
+            ? '<span style="font-size:9px;margin-left:3px;opacity:.7" title="'+esc(ff)+'">'+ffIcon+'</span>'
             : '';
           // Savant sub-line for MLB players
           const sprint = parseFloat(p.savant_sprint_speed)||0;
@@ -2384,7 +2462,7 @@ async function loadRoster(teamKey, posFilters, listId, side) {
             : '';
           if(isMinor(p)){
             return '<div class="pc-pts">'
-              +(p.fv_numeric?badge+' FV'+p.fv_numeric+fvTag:'—')
+              +(p.fv_numeric?badge+' FV'+esc(p.fv_numeric)+fvTag:'—')
               +'<span style="font-size:9px;color:#7a8ea8"> ('+Math.round(parseFloat(p.pts_min||0))
               +'–'+Math.round(parseFloat(p.pts_max||0))+')</span>'+fmtBadge+'</div>'
               +fmtLine;
@@ -2394,7 +2472,7 @@ async function loadRoster(teamKey, posFilters, listId, side) {
             +range+fmtBadge+'</div>'+savantLine+fmtLine;
         })()
         +'<div class="pc-sal">'+fmt(p.salary)+'</div>'
-        +'<div class="pc-contract" style="font-size:10px;color:#7a8ea8">'+p.contract_type+'</div>'
+        +'<div class="pc-contract" style="font-size:10px;color:#7a8ea8">'+esc(p.contract_type)+'</div>'
         +'</div>';
     }).join('');
 
@@ -2407,7 +2485,7 @@ async function loadRoster(teamKey, posFilters, listId, side) {
       });
     });
   } catch(e) {
-    listEl.innerHTML='<div style="color:#f57373;padding:8px;font-size:11px">'+e.message+'</div>';
+    listEl.innerHTML='<div style="color:#f57373;padding:8px;font-size:11px">'+esc(e.message)+'</div>';
   }
 }
 
@@ -2435,7 +2513,7 @@ function renderPickCard(pick, side) {
   const cls    = isRecv?'selected-recv':isGive?'selected-give':'';
   const roundLabels = {1:'1st',2:'2nd',3:'3rd',4:'4th',5:'5th'};
   const rndLabel = roundLabels[pick.round] || ('R'+pick.round);
-  const badgeCls = 'r'+pick.round;
+  const badgeCls = 'r'+esc(pick.round);
   const fv   = pick.estimated_fv ? parseFloat(pick.estimated_fv).toFixed(1) : '—';
   const pts  = pick.pts_estimate  ? Math.round(parseFloat(pick.pts_estimate)) : '?';
   const yrDisc = pick.years_out > 0 ? pick.years_out+'yr out' : 'current';
@@ -2459,10 +2537,10 @@ function renderPickCard(pick, side) {
   };
 
   return '<div class="pick-card '+cls+'" data-pickid="'+encodeURIComponent(id)+'" data-pickobj="'+encodeURIComponent(JSON.stringify(pickObj))+'" data-side="'+side+'">'
-    +'<div class="pick-badge '+badgeCls+'">'+pick.round+'</div>'
+    +'<div class="pick-badge '+badgeCls+'">'+esc(pick.round)+'</div>'
     +'<div>'
-      +'<div class="pick-fv">'+pick.pick_year+' · '+rndLabel+' Round</div>'
-      +'<div class="pick-meta">FV '+fv+' · '+yrDisc+(pick.standing_rank?' · Rank #'+pick.standing_rank:'')+'</div>'
+      +'<div class="pick-fv">'+esc(pick.pick_year)+' · '+esc(rndLabel)+' Round</div>'
+      +'<div class="pick-meta">FV '+fv+' · '+esc(yrDisc)+(pick.standing_rank?' · Rank #'+esc(pick.standing_rank):'')+'</div>'
     +'</div>'
     +'<div class="pick-pts">~'+pts+' pts</div>'
     +'</div>';
@@ -2504,7 +2582,7 @@ async function loadPicks(teamKey, rosterListId, side) {
       });
     });
   } catch(e) {
-    placeholder.innerHTML='<div class="picks-header" style="color:#f57373">'+e.message+'</div>';
+    placeholder.innerHTML='<div class="picks-header" style="color:#f57373">'+esc(e.message)+'</div>';
   }
 }
 
@@ -2643,10 +2721,10 @@ function renderFiscalCards(d, finMap) {
   const fmtS= v=>v!=null?(v<0?'-$':'$')+(Math.abs(v)/1e6).toFixed(1)+'M':'—';
   const card = (title, rows, cls) =>
     '<div class="trade-card" style="border-color:'+(cls==='warn'?'#4a2010':cls==='ok'?'#1a4228':'#1e2535')+';">'
-    +'<div class="tc-title">'+title+'</div>'
+    +'<div class="tc-title">'+esc(title)+'</div>'
     +rows.map(([lbl,val,color])=>
       '<div class="tc-row"><span class="tc-label">'+lbl+'</span>'
-      +'<span class="tc-val" style="color:'+(color||'#c0c4d4')+'">'+val+'</span></div>'
+      +'<span class="tc-val" style="color:'+(color||'#c0c4d4')+'">'+esc(val)+'</span></div>'
     ).join('')+'</div>';
   document.getElementById('fiscalGrid').innerHTML =
     card(gName+' — '+myTeam()+' Position', [
@@ -2680,15 +2758,15 @@ function renderParetoViz(d) {
 
   document.getElementById('paretoViz').innerHTML =
     '<div style="font-size:10px;color:#7a8ea8;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Pareto value — pts/yr each side receives</div>'
-    +'<div style="font-size:10px;color:#8a9ab0;margin-bottom:4px">'+gName+' receives</div>'
+    +'<div style="font-size:10px;color:#8a9ab0;margin-bottom:4px">'+esc(gName)+' receives</div>'
     +'<div class="pbar-wrap"><div class="pbar-fill" style="width:100%;background:#2a78d6"><span class="pbar-label">'+give.toFixed(0)+' pts/yr</span></div></div>'
-    +'<div style="font-size:10px;color:#8a9ab0;margin-bottom:4px;margin-top:8px">'+rName+' receives (floor)</div>'
+    +'<div style="font-size:10px;color:#8a9ab0;margin-bottom:4px;margin-top:8px">'+esc(rName)+' receives (floor)</div>'
     +'<div class="pbar-wrap">'
     +'<div class="pbar-fill" style="width:'+rPct+'%;background:#dc2626"><span class="pbar-label">'+recv.toFixed(0)+' pts/yr</span></div>'
     +(d.sweetener_closes_gap?'<div class="pbar-sweet" style="left:'+rPct+'%;width:'+sPct+'%"></div>':'')
     +'</div>'
-    +(d.sweetener_closes_gap?'<div style="font-size:10px;color:#c084fc;margin-top:3px">+ '+d.sweetener_candidate+' → '+Math.round(recv+swC)+'–'+Math.round(recv+swU)+' pts/yr (closes within 15%)</div>':'')
-    +'<div style="margin-top:10px;padding:10px 12px;border-radius:6px;font-size:11px;line-height:1.7;background:'+(eff?'#0a1210':'#1a0808')+';border:1px solid '+(eff?'#1a4228':'#dc2626')+';color:'+(eff?'#4ade80':'#f87171')+'">'+d.pareto_narrative+'</div>';
+    +(d.sweetener_closes_gap?'<div style="font-size:10px;color:#c084fc;margin-top:3px">+ '+esc(d.sweetener_candidate)+' → '+Math.round(recv+swC)+'–'+Math.round(recv+swU)+' pts/yr (closes within 15%)</div>':'')
+    +'<div style="margin-top:10px;padding:10px 12px;border-radius:6px;font-size:11px;line-height:1.7;background:'+(eff?'#0a1210':'#1a0808')+';border:1px solid '+(eff?'#1a4228':'#dc2626')+';color:'+(eff?'#4ade80':'#f87171')+'">'+esc(d.pareto_narrative)+'</div>';
 }
 
 function renderDeltaGrid(d) {
@@ -2696,7 +2774,7 @@ function renderDeltaGrid(d) {
   const gN = (d.give_team||myTeam()).replace(' (T)','');
   const rN = (d.recv_team||'').replace(' (T)','');
   const c = (lbl,v)=>{const n=parseFloat(v)||0;const clr=n>0?'#4ade80':n<0?'#f57373':'#778';
-    return '<div class="sc '+(n>0?'ok':n<0?'warn':'')+'"><div class="sc-label">'+lbl+'</div>'
+    return '<div class="sc '+(n>0?'ok':n<0?'warn':'')+'"><div class="sc-label">'+esc(lbl)+'</div>'
     +'<div class="sc-val" style="color:'+clr+';font-size:15px">'+(n>=0?'+':'')+Math.round(n).toLocaleString()+' pts</div></div>';};
   grid.innerHTML=c(gN+' yr 1',d.short_term_delta_give)+c(rN+' yr 1',d.short_term_delta_recv)
     +c(gN+' 5yr',d.long_term_delta_give)+c(rN+' 5yr',d.long_term_delta_recv);
@@ -2716,7 +2794,7 @@ function renderSweetener(d) {
     +'<div style="font-size:11px;color:'+(warn?'#f87171':'#778')+';line-height:1.6">'+txt+'</div></div>';
   document.getElementById('sweetenerSteps').innerHTML=
     step(1,'<strong>Floor offer:</strong> Core package only. If accepted — done. If declined → Step 2.')
-    +step(2,'<strong>Add '+d.sweetener_candidate+':</strong> Recv value rises from '+recv.toFixed(0)+' → '+Math.round(recv+con)+'–'+Math.round(recv+up)+' pts/yr. Closes within 15%.')
+    +step(2,'<strong>Add '+esc(d.sweetener_candidate)+':</strong> Recv value rises from '+recv.toFixed(0)+' → '+Math.round(recv+con)+'–'+Math.round(recv+up)+' pts/yr. Closes within 15%.')
     +step(3,'<strong>Alternate sweetener:</strong> Swap prospect for 2027 draft pick if Step 2 declined.')
     +step('✗','<strong>Hard stops — never trade regardless of pressure:</strong> Baz, Palencia, Lombard Jr., Holliday, Yamamoto.',true);
 }
@@ -2755,10 +2833,10 @@ function renderTradeRec(d) {
   const el=document.getElementById('tradeRec');
   el.style.display='block';
   const warn=d.confidence_met===false
-    ?'<div style="padding:7px 10px;border-radius:5px;background:#180a00;border:1px solid #4a2010;color:#f5a742;margin-bottom:8px;font-size:10px">⚠ '+(d.confidence_warning||'')+'</div>':'';
+    ?'<div style="padding:7px 10px;border-radius:5px;background:#180a00;border:1px solid #4a2010;color:#f5a742;margin-bottom:8px;font-size:10px">⚠ '+esc(d.confidence_warning)+'</div>':'';
   el.innerHTML=warn
-    +'<strong>Board of Trustees:</strong> '+d.recommendation+'<br>'
-    +'<strong>Pareto status:</strong> '+d.pareto_narrative;
+    +'<strong>Board of Trustees:</strong> '+esc(d.recommendation)+'<br>'
+    +'<strong>Pareto status:</strong> '+esc(d.pareto_narrative);
 }
 
 // ══ PROFILER ═════════════════════════════════════════════════
@@ -2822,7 +2900,7 @@ function updateRec() {
     GutFeel:'Under 100 words. One binary choice.',RiskAverse:'Smallest possible ask. No-pressure framing.',
     Moderate:'Direct offer.',Unknown:'Run the Unknown Owner questions first.'};
   const lines=['<strong>Approach ('+arch+'):</strong> '+(tactics[arch]||tactics.Unknown)];
-  if(horizon==='long'){lines.push('<strong>Frame:</strong> 2027+ window assets. Control years and ETA.');if(year)lines.push('<strong>Target:</strong> '+year+' window.');}
+  if(horizon==='long'){lines.push('<strong>Frame:</strong> 2027+ window assets. Control years and ETA.');if(year)lines.push('<strong>Target:</strong> '+esc(year)+' window.');}
   else if(horizon==='short') lines.push('<strong>Frame:</strong> Current-year impact and QS rate.');
   if(asset==='prospects') lines.push('<strong>Currency:</strong> Prospects + FV / format flag overlay.');
   else if(asset==='active_mlb') lines.push('<strong>Currency:</strong> Active MLB contributors.');
@@ -2845,23 +2923,23 @@ async function saveProfile() {
   const team=document.getElementById('profTeam').value;if(!team)return;
   const btn=document.getElementById('saveProfileBtn');
   btn.disabled=true;btn.textContent='⏳...';
+  // teams.motivation has a fixed list of values and cap_relief is not one of them
+  const motivationOk=['maximize_pts','enjoy_competition','build_future','unknown'].includes(profState.motivation||'unknown');
   try{
     const r=await sbPatch('teams','team_key=eq.'+team,{
       time_horizon:profState.horizon||'unknown',
-      rebuild_year:null,
-      year_window:Object.keys(profState).filter(k=>k.startsWith('year_')&&profState[k]).join(',')||
-                  (profState.year?profState.year:null),
+      rebuild_year:parseInt(profState.year)||null,
       asset_pref:profState.asset||'unknown',roster_need:profState.need||'unknown',
       risk_pref:profState.risk||'unknown',injury_pref:profState.injury||'unknown',
-      motivation:profState.motivation||'unknown',
+      motivation:motivationOk?(profState.motivation||'unknown'):'unknown',
     });
-    if(r&&r.ok){
+    if(r.ok){
       const s=document.getElementById('profileSaved');
-      if(s){s.style.display='inline';s.textContent='✓ Saved';s.style.color='#4ade80';}
+      if(s){s.style.display='inline';s.textContent=motivationOk?'✓ Saved':'✓ Saved, except motivation “'+profState.motivation+'” (not a value the database accepts)';s.style.color='#4ade80';}
       log('✓ Profile saved for '+team,'log-ok');
     } else {
       const s=document.getElementById('profileSaved');
-      if(s){s.style.display='inline';s.textContent='✗ Save failed — check connection';s.style.color='#f57373';}
+      if(s){s.style.display='inline';s.textContent='✗ '+r.error;s.style.color='#f57373';}
     }
   }catch(e){
     const s=document.getElementById('profileSaved');
@@ -2876,14 +2954,15 @@ async function saveSelfProfile(){
   const btn=document.getElementById('saveSelfBtn');
   btn.disabled=true;btn.textContent='⏳...';
   try{
-    await sbPatch('teams','team_key=eq.'+myTeam(),{
+    const r=await sbPatch('teams','team_key=eq.'+myTeam(),{
       time_horizon:selfState.horizon||'short',
       rebuild_year:selfState.year?parseInt(selfState.year):null,
       asset_pref:selfState.asset||'active_mlb',roster_need:selfState.need||'hitting',
       risk_pref:selfState.risk||'either',injury_pref:selfState.injury||'accept_discount',
     });
-    const s=document.getElementById('selfSaved');if(s)s.style.display='inline';
-  }catch(e){}
+    const s=document.getElementById('selfSaved');
+    if(s){s.style.display='inline';s.textContent=r.ok?'✓ Saved':'✗ '+r.error;}
+  }catch(e){console.error('[saveSelfProfile]',e);}
   btn.disabled=false;setTimeout(()=>btn.textContent='💾 Save My Profile',3000);
 }
 
@@ -2893,7 +2972,7 @@ const uploadFiles={board:null};
 function fileLoaded(loader,name,text){
   uploadFiles[loader]={name,text};
   const uz=document.getElementById('uz-'+loader);
-  if(uz){uz.classList.add('loaded');const t=document.getElementById('uz-'+loader+'-title');if(t)t.innerHTML='<span class="uz-ok">✓ '+name+'</span>';}
+  if(uz){uz.classList.add('loaded');const t=document.getElementById('uz-'+loader+'-title');if(t)t.innerHTML='<span class="uz-ok">✓ '+esc(name)+'</span>';}
   document.getElementById('uploadProspectsBtn').disabled=!uploadFiles.board;
 }
 
@@ -2966,17 +3045,17 @@ async function uploadProspects(){
   if(!batch.length){res.textContent='No valid rows found.';btn.disabled=false;btn.textContent='Upload Prospect Ratings';return;}
 
   // Batch upsert via RPC (50 rows per call)
-  const CHUNK=50;let upserted=0,errCount=0;
+  const CHUNK=50;let upserted=0,errCount=0,lastErr='';
   res.style.color='#7ab3f5';
   for(let i=0;i<batch.length;i+=CHUNK){
     const chunk=batch.slice(i,i+CHUNK);
     res.textContent=`Uploading ${Math.min(i+CHUNK,batch.length)}/${batch.length}...`;
     const r=await sbRpc('upsert_prospect_ratings',{p_data:chunk});
-    if(r.ok){const d=await r.json();upserted+=(d.upserted||chunk.length);}
-    else{errCount+=chunk.length;console.error('Batch error at row',i,await r.text());}
+    if(r.ok){upserted+=((r.data&&r.data.upserted)||0);}
+    else{errCount+=chunk.length;lastErr=r.error;console.error('Batch error at row',i,r.error);}
   }
   res.style.color=errCount?'#f5a742':'#4ade80';
-  res.textContent=`✓ ${upserted} prospects upserted from ${batch.length} rows`+(errCount?` (${errCount} errors)`:'');
+  res.textContent=(errCount?'✗ ':'✓ ')+`${upserted} prospects saved from ${batch.length} rows`+(errCount?` — ${errCount} failed: ${lastErr}`:'');
   btn.disabled=false;btn.textContent='Upload Prospect Ratings';
 }
 
@@ -3161,7 +3240,7 @@ async function runTradeFromSelection() {
      netVal:fmt(recvSal), netColor:'#778'},
   ].map(({title,fin,netLabel,netVal,netColor})=>
     '<div class="trade-card" style="border-color:'+(fin.over_cap?'#4a2010':'#1e2535')+'">'
-    +'<div class="tc-title">'+title+'</div>'
+    +'<div class="tc-title">'+esc(title)+'</div>'
     +'<div class="tc-row"><span class="tc-label">Annual salary</span>'
     +'<span class="tc-val">'+fmt(fin.annual_salary||0)+'</span></div>'
     +'<div class="tc-row"><span class="tc-label">Cap space</span>'
@@ -3181,11 +3260,11 @@ async function runTradeFromSelection() {
   document.getElementById('paretoViz').innerHTML =
     '<div style="font-size:10px;color:#7a8ea8;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px">Pareto value — pts/yr mid projection</div>'
     +'<div style="font-size:10px;color:#7ab3f5;margin-bottom:4px">'+myTeam()+' receives: '
-    +tradeState.recv.map(p=>p.display_name||p.player_name).join(' + ')+'</div>'
+    +tradeState.recv.map(p=>esc(p.display_name||p.player_name)).join(' + ')+'</div>'
     +'<div class="pbar-wrap"><div class="pbar-fill" style="width:100%;background:#2a78d6">'
     +'<span class="pbar-label">'+recvPts.toFixed(0)+' pts/yr</span></div></div>'
     +'<div style="font-size:10px;color:#dc2626;margin-bottom:4px;margin-top:8px">'+myTeam()+' gives: '
-    +tradeState.give.map(p=>p.display_name||p.player_name).join(' + ')+'</div>'
+    +tradeState.give.map(p=>esc(p.display_name||p.player_name)).join(' + ')+'</div>'
     +'<div class="pbar-wrap"><div class="pbar-fill" style="width:'+givePct+'%;background:#dc2626">'
     +'<span class="pbar-label">'+givePts.toFixed(0)+' pts/yr</span></div></div>'
     +'<div style="margin-top:10px;padding:10px 12px;border-radius:6px;font-size:11px;line-height:1.7;'
@@ -3227,7 +3306,7 @@ async function runTradeFromSelection() {
     const dv = dvArr[i];
     const badge = mkBadge(dv.method);
     return '<tr style="border-top:1px solid #1e2535">'
-      +'<td style="padding:4px 6px;font-size:11px;color:#c0c4d4">'+badge+' '+p.player_name+'</td>'
+      +'<td style="padding:4px 6px;font-size:11px;color:#c0c4d4">'+badge+' '+esc(p.player_name)+'</td>'
       +'<td style="padding:4px 6px;font-size:11px;text-align:right">'
         +Math.round(dv.season)
         +'<span style="font-size:9px;color:#7a8ea8"> ('+Math.round(dv.seasonMin)+'–'+Math.round(dv.seasonMax)+')</span>'
@@ -3265,7 +3344,7 @@ async function runTradeFromSelection() {
       const fmR = parseFloat(p.format_mult)||1;
       const fmRTag = fmR>1.001||fmR<0.999
         ? '<span style="font-size:8px;color:#7ab3f5;margin-left:3px">×'+fmR.toFixed(2)+'</span>' : '';
-      return '<tr><td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+p.player_name
+      return '<tr><td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+esc(p.player_name)
         +(ffRIcon?'<span style="margin-left:3px;font-size:9px">'+ffRIcon+'</span>':'')
         +fmRTag+'</td>'
         +'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#4ade80">'+Math.round(dv.season)+'</td>'
@@ -3274,7 +3353,7 @@ async function runTradeFromSelection() {
     }).join('')
     +recvPicks.map(p=>{
       const pts=Math.round(parseFloat(p.pts_mid)||0);
-      return '<tr><td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+(p.display_name||p.player_name)+'</td>'
+      return '<tr><td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+esc(p.display_name||p.player_name)+'</td>'
         +'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#a78bfa">'+pts+'</td>'
         +'<td style="padding:3px 6px;font-size:9px;text-align:right;color:#7a8ea8">pick</td></tr>';
     }).join('')
@@ -3288,7 +3367,7 @@ async function runTradeFromSelection() {
       const fmG = parseFloat(p.format_mult)||1;
       const fmGTag = fmG>1.001||fmG<0.999
         ? '<span style="font-size:8px;color:#7ab3f5;margin-left:3px">×'+fmG.toFixed(2)+'</span>' : '';
-      return '<tr><td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+p.player_name
+      return '<tr><td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+esc(p.player_name)
         +(ffGIcon?'<span style="margin-left:3px;font-size:9px">'+ffGIcon+'</span>':'')
         +fmGTag+'</td>'
         +'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#f57373">'+Math.round(dv.season)+'</td>'
@@ -3297,7 +3376,7 @@ async function runTradeFromSelection() {
     }).join('')
     +givePicks.map(p=>{
       const pts=Math.round(parseFloat(p.pts_mid)||0);
-      return '<tr><td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+(p.display_name||p.player_name)+'</td>'
+      return '<tr><td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+esc(p.display_name||p.player_name)+'</td>'
         +'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#f57373">'+pts+'</td>'
         +'<td style="padding:3px 6px;font-size:9px;text-align:right;color:#7a8ea8">pick</td></tr>';
     }).join('')
@@ -3333,7 +3412,7 @@ async function runTradeFromSelection() {
           +Math.round(dv.reachProb*100)+'%</span>' : '';
       const zeroCell = () => '<td style="padding:3px 6px;font-size:10px;text-align:right;color:#7a8ea8">0</td>';
       return '<tr>'
-        +'<td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+p.player_name+etaTag+reachTag+'</td>'
+        +'<td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+esc(p.player_name)+etaTag+reachTag+'</td>'
         +(dv.yr1!==null?(dv.yr1===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#4ade80">'+dv.yr1.toLocaleString()+'</td>'):dash)
         +(dv.yr2!==null?(dv.yr2===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#4ade80">'+dv.yr2.toLocaleString()+'</td>'):dash)
         +(dv.yr3!==null?(dv.yr3===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#4ade80">'+dv.yr3.toLocaleString()+'</td>'):dash)
@@ -3344,7 +3423,7 @@ async function runTradeFromSelection() {
       const pts=Math.round(parseFloat(p.pts_mid)||0);
       const pickDash='<td style="padding:3px 6px;font-size:10px;text-align:right;color:#252f40">—</td>';
       return '<tr>'
-        +'<td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+(p.display_name||p.player_name)+'</td>'
+        +'<td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+esc(p.display_name||p.player_name)+'</td>'
         +pickDash+pickDash+pickDash
         +'<td style="padding:3px 6px;font-size:12px;font-weight:600;text-align:right;color:#a78bfa">'+pts+'</td>'
         +'</tr>';
@@ -3361,7 +3440,7 @@ async function runTradeFromSelection() {
           +Math.round(dv.reachProb*100)+'%</span>' : '';
       const zeroCell = () => '<td style="padding:3px 6px;font-size:10px;text-align:right;color:#7a8ea8">0</td>';
       return '<tr>'
-        +'<td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+p.player_name+etaTag+reachTag+'</td>'
+        +'<td style="padding:3px 6px;font-size:11px">'+mkBadge(dv.method)+' '+esc(p.player_name)+etaTag+reachTag+'</td>'
         +(dv.yr1!==null?(dv.yr1===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#f57373">'+dv.yr1.toLocaleString()+'</td>'):dash)
         +(dv.yr2!==null?(dv.yr2===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#f57373">'+dv.yr2.toLocaleString()+'</td>'):dash)
         +(dv.yr3!==null?(dv.yr3===0?zeroCell():'<td style="padding:3px 6px;font-size:11px;text-align:right;color:#f57373">'+dv.yr3.toLocaleString()+'</td>'):dash)
@@ -3372,7 +3451,7 @@ async function runTradeFromSelection() {
       const pts=Math.round(parseFloat(p.pts_mid)||0);
       const pickDash='<td style="padding:3px 6px;font-size:10px;text-align:right;color:#252f40">—</td>';
       return '<tr>'
-        +'<td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+(p.display_name||p.player_name)+'</td>'
+        +'<td style="padding:3px 6px;font-size:11px;color:#a78bfa">🎟 '+esc(p.display_name||p.player_name)+'</td>'
         +pickDash+pickDash+pickDash
         +'<td style="padding:3px 6px;font-size:12px;font-weight:600;text-align:right;color:#f57373">'+pts+'</td>'
         +'</tr>';
@@ -3436,7 +3515,7 @@ async function runTradeFromSelection() {
     RiskAverse:'Smallest possible ask. No-pressure framing.',
     Moderate:'Direct offer.',Unknown:'Run diagnostic questions first.'};
   const needText = profState.need
-    ? ' Their primary need is '+profState.need+' — lead with that.' : '';
+    ? ' Their primary need is '+esc(profState.need)+' — lead with that.' : '';
   const capText = profState.cap==='over'
     ? ' They are OVER CAP — cap relief is their primary motivation.' : '';
   rec.innerHTML =
@@ -3713,7 +3792,7 @@ function initSelfAudit(givePlayers) {
     <div class="audit-q" id="audit-row-${q.id}">
       <div class="audit-label">
         <strong style="color:#c0c4d4">${q.q}</strong>
-        ${playerNames ? '<div style="font-size:10px;color:#7a8ea8;margin-top:2px">Give side: '+playerNames+'</div>' : ''}
+        ${playerNames ? '<div style="font-size:10px;color:#7a8ea8;margin-top:2px">Give side: '+esc(playerNames)+'</div>' : ''}
       </div>
       <div class="audit-btn-group">
         <button class="audit-btn" onclick="setAudit('${q.id}','yes')">Yes</button>
@@ -3773,7 +3852,7 @@ function evaluateAudit() {
           <div class="bias-icon">${f.bias.icon}</div>
           <div class="bias-content">
             <div class="bias-name">${f.bias.name}</div>
-            <div class="bias-desc">${f.msg}</div>
+            <div class="bias-desc">${esc(f.msg)}</div>
             <div class="bias-action">→ ${f.bias.fix}</div>
             <div class="bias-mag"><div class="bias-mag-fill" style="width:70%;background:#f57373"></div></div>
           </div>
@@ -3850,7 +3929,7 @@ function updateLiveBiasFlags(auditFlags) {
         <div class="bias-name">${f.bias.name}
           <span style="font-size:9px;color:#7a8ea8;margin-left:6px">${f.bias.source||''}</span>
         </div>
-        <div class="bias-desc">${f.msg}</div>
+        <div class="bias-desc">${esc(f.msg)}</div>
         <div class="bias-action">→ ${f.bias.fix}</div>
         <div class="bias-mag"><div class="bias-mag-fill" style="width:${mag}%;background:${clr}"></div></div>
       </div>
@@ -3922,7 +4001,7 @@ async function renderFramingGuide(cpKey) {
   let contextNote = '';
   if (cap === 'over') contextNote += '<div style="font-size:10px;color:#f57373;margin-top:4px">⚠ Over cap — lead with cap relief framing regardless of archetype.</div>';
   if (horizon === 'long') contextNote += '<div style="font-size:10px;color:#7ab3f5;margin-top:4px">🏗️ Rebuilding — emphasize prospect ETA and control years.</div>';
-  if (need) contextNote += '<div style="font-size:10px;color:#4ade80;margin-top:4px">Primary need: '+need+' — lead with assets that fill this gap.</div>';
+  if (need) contextNote += '<div style="font-size:10px;color:#4ade80;margin-top:4px">Primary need: '+esc(need)+' — lead with assets that fill this gap.</div>';
 
   sec.style.display = 'block';
   body.innerHTML = probBars
@@ -3971,7 +4050,7 @@ async function loadCpCompare(cpKey) {
     +'<thead><tr>'
     +'<th style="font-size:10px;color:#7a8ea8;text-align:left;padding:5px 8px">Figure</th>'
     +'<th style="font-size:11px;color:#7ab3f5;text-align:right;padding:5px 8px">'+myTeam()+'</th>'
-    +'<th style="font-size:11px;color:#a78bfa;text-align:right;padding:5px 8px">'+cp.team_name.replace(' (T)','')+'</th>'
+    +'<th style="font-size:11px;color:#a78bfa;text-align:right;padding:5px 8px">'+esc((cp.team_name||'').replace(' (T)',''))+'</th>'
     +'</tr></thead><tbody>'
     +row('Actual Cap (contracts)', fmt(my.actual_cap), fmt(cp.actual_cap),
          myOC?'#f57373':'#4ade80', cpOC?'#f57373':'#4ade80')
@@ -3986,11 +4065,11 @@ async function loadCpCompare(cpKey) {
          parseFloat(my.actual_cap_space)>0?'#4ade80':'#f57373',
          parseFloat(cp.actual_cap_space)>0?'#4ade80':'#f57373')
     +row('Budget Remaining', fmt(my.budget_remaining), fmt(cp.budget_remaining))
-    +row('Drops', my.drop_count||'0', cp.drop_count||'0')
-    +row('Overall Rank', '#'+(my.overall_rank||'—'), '#'+(cp.overall_rank||'—'))
+    +row('Drops', esc(my.drop_count||'0'), esc(cp.drop_count||'0'))
+    +row('Overall Rank', '#'+esc(my.overall_rank||'—'), '#'+esc(cp.overall_rank||'—'))
     +'</tbody></table>'
     +'<div style="font-size:10px;margin-top:6px;color:#8a9ab0">'
-    +'Signal: '+cp.financial_signal+'</div>';
+    +'Signal: '+esc(cp.financial_signal)+'</div>';
 
   grid.style.display = 'block';
 }
@@ -4070,7 +4149,7 @@ async function loadGapAnalysis() {
       const cp  = cpGaps[g.category];
       let cpCells = '';
       if (hasCp) {
-        const cpRk = cp ? '#'+cp.rank : '—';
+        const cpRk = cp ? '#'+esc(cp.rank) : '—';
         let variance = '—';
         let varCls   = '';
         if (cp) {
@@ -4084,9 +4163,9 @@ async function loadGapAnalysis() {
         cpCells = '<td>'+cpRk+'</td><td '+varCls+'>'+variance+'</td>';
       }
       return '<tr>'
-        +'<td style="font-weight:500">'+g.category+'</td>'
-        +'<td style="color:#9aaabb">'+g.multiplier+'</td>'
-        +'<td><span style="padding:2px 7px;border-radius:10px;background:#1e2535;font-size:11px">#'+g.rank+'</span></td>'
+        +'<td style="font-weight:500">'+esc(g.category)+'</td>'
+        +'<td style="color:#9aaabb">'+esc(g.multiplier)+'</td>'
+        +'<td><span style="padding:2px 7px;border-radius:10px;background:#1e2535;font-size:11px">#'+esc(g.rank)+'</span></td>'
         +'<td>'+Math.round(parseFloat(g.team_pts)||0).toLocaleString()+'</td>'
         +'<td style="color:#7a8ea8">'+Math.round(parseFloat(g.leader_pts)||0).toLocaleString()+'</td>'
         +'<td style="color:'+(parseFloat(g.gap_pts)<0?'#f57373':'#4ade80')+'">'+Math.round(parseFloat(g.gap_pts)||0).toLocaleString()+'</td>'
@@ -4228,7 +4307,7 @@ function fmtSal(v) {
 }
 function fmtCt(v) {
   if (!v && v !== 0) return '<span style="color:#252f40">—</span>';
-  return '<span style="font-size:10px;color:#9aaabb">'+v+'</span>';
+  return '<span style="font-size:10px;color:#9aaabb">'+esc(v)+'</span>';
 }
 function fmtEff(v) {
   if (!v) return '—';
@@ -4252,7 +4331,7 @@ function renderRosterTable(players, containerId, teamLabel) {
   const totFpts = filtered.reduce((s,p)=>s+(parseFloat(p.fpts)||0),0);
   const totObl  = filtered.reduce((s,p)=>s+(parseFloat(p.total_obligation)||0),0);
 
-  el.innerHTML = '<div style="font-size:11px;font-weight:600;color:#7ab3f5;margin-bottom:6px">'+teamLabel+'</div>'
+  el.innerHTML = '<div style="font-size:11px;font-weight:600;color:#7ab3f5;margin-bottom:6px">'+esc(teamLabel)+'</div>'
   +'<div style="overflow-x:auto"><table class="gtable" style="min-width:700px;font-size:11px">'
   +'<thead><tr style="font-size:13px">'
   +'<th>POS</th><th>Player</th><th>Contract</th>'
@@ -4269,10 +4348,10 @@ function renderRosterTable(players, containerId, teamLabel) {
     const rowColor = ct==='Minor'?'color:#a78bfa':ct==='FA'?'color:#9aaabb':'';
     const vd = 'border-left:1px solid rgba(255,255,255,0.07)';
     return '<tr>'
-      +'<td style="color:#9aaabb;font-size:10px">'+p.position+'</td>'
-      +'<td style="font-weight:500;'+rowColor+'">'+p.player_name+'</td>'
+      +'<td style="color:#9aaabb;font-size:10px">'+esc(p.position)+'</td>'
+      +'<td style="font-weight:500;'+rowColor+'">'+esc(p.player_name)+'</td>'
       +'<td><span style="font-size:10px;padding:1px 6px;border-radius:3px;background:#1e2535;color:'
-      +(isMinor?'#a78bfa':'#c0c4d4')+'">'+ct+'</span></td>'
+      +(isMinor?'#a78bfa':'#c0c4d4')+'">'+esc(ct)+'</span></td>'
       +'<td style="'+vd+'">'+fmtSal(p.sal_2026)+'</td><td>'+fmtCt(p.ct_2026)+'</td>'
       +'<td style="'+vd+'">'+fmtSal(p.sal_2027)+'</td><td>'+fmtCt(p.ct_2027)+'</td>'
       +'<td style="'+vd+'">'+fmtSal(p.sal_2028)+'</td><td>'+fmtCt(p.ct_2028)+'</td>'
@@ -4519,8 +4598,9 @@ document.addEventListener('DOMContentLoaded', function() {
   S.url=document.getElementById('sbUrl').value;
   S.key=document.getElementById('sbKey').value;
   S.myTeam=document.getElementById('myTeamSelect').value||'BDE';
+  authInit();
   // Start on Analysis tab — Admin is the discrete tab on the right
-  goStep(3);
+  goPanel('panel-ta');
   // refreshTeamLabels defined at module scope below
   document.getElementById('myTeamSelect').addEventListener('change',function(){
     S.myTeam=this.value;
@@ -4610,34 +4690,13 @@ function switchStaTab(btn) {
   if (panel) panel.classList.add('active');
 }
 
-// ══ COMMISSIONER PASSKEY ═════════════════════════════════════
-let commUnlocked = false;
-function handleCommLock() {
-  if (commUnlocked) {
-    // Already unlocked — just switch to commissioner tab
-    document.querySelectorAll('.ta-stab').forEach(b=>b.classList.remove('active'));
-    document.querySelectorAll('.sta-panel').forEach(p=>p.classList.remove('active'));
-    document.getElementById('sta-commissioner').classList.add('active');
-    return;
-  }
-  // Switch to commissioner tab to show lock screen
+// ══ COMMISSIONER TAB ═════════════════════════════════════════
+function openCommTab() {
+  if (!S.isComm) { openSignIn(); return; }
   document.querySelectorAll('.ta-stab').forEach(b=>b.classList.remove('active'));
   document.querySelectorAll('.sta-panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('sta-commissioner').classList.add('active');
-}
-function checkCommPass() {
-  const val = document.getElementById('commPasskeyInput').value;
-  if (val === 'hod2026') {
-    commUnlocked = true;
-    document.getElementById('commLockBtn').textContent = '🔓';
-    document.getElementById('commLockBtn').classList.add('unlocked');
-    document.getElementById('commLockScreen').style.display = 'none';
-    document.getElementById('commDashboard').style.display = 'block';
-    loadCommDashboard();
-  } else {
-    document.getElementById('commPassErr').style.display = 'block';
-    setTimeout(()=>document.getElementById('commPassErr').style.display='none', 2000);
-  }
+  loadCommDashboard();
 }
 async function loadCommDashboard() {
   await loadCommCapTable();
@@ -4655,13 +4714,13 @@ async function loadCommCapTable() {
   const tbody = document.getElementById('commCapBody');
   tbody.innerHTML = teams.map(t=>`
     <tr>
-      <td style="color:#c0c4d4;font-weight:600">${t.team_key}</td>
-      <td>${t.team_name||''}</td>
-      <td style="color:#7a8ea8">${t.league||''}</td>
+      <td style="color:#c0c4d4;font-weight:600">${esc(t.team_key)}</td>
+      <td>${esc(t.team_name)}</td>
+      <td style="color:#7a8ea8">${esc(t.league)}</td>
       <td style="text-align:right">
-        <input class="comm-cap-input" id="cap-${t.team_key}" type="number" value="${t.cap_limit||500000000}" step="1000000">
+        <input class="comm-cap-input" id="cap-${esc(t.team_key)}" type="number" value="${Number(t.cap_limit)||500000000}" step="1000000">
       </td>
-      <td><button class="comm-dispute-btn" onclick="saveCapLimit('${t.team_key}',this)">Save</button></td>
+      <td><button class="comm-dispute-btn" data-team="${esc(t.team_key)}" onclick="saveCapLimit(this.dataset.team,this)">Save</button></td>
     </tr>`).join('');
 }
 async function saveCapLimit(teamKey, btn) {
@@ -4673,6 +4732,7 @@ async function saveCapLimit(teamKey, btn) {
     {cap_limit: val, updated_at: new Date().toISOString()});
   const b = btn || event.target;
   b.textContent = r.ok ? '✓' : '✗';
+  b.title = r.ok ? '' : r.error;
   b.style.color  = r.ok ? '#4ade80' : '#f57373';
   setTimeout(()=>{b.textContent='Save';b.style.color='';}, 2000);
 }
@@ -4690,15 +4750,15 @@ async function cfgLoadCapSettings() {
   const teams = await r.json();
   tbody.innerHTML = teams.map(t=>`
     <tr style="border-bottom:1px solid #0d1825">
-      <td style="padding:4px 8px;color:#c0c4d4;font-weight:500">${t.team_name||t.team_key}</td>
-      <td style="padding:4px 8px;color:#7a8ea8;font-size:10px">${t.league||''}</td>
+      <td style="padding:4px 8px;color:#c0c4d4;font-weight:500">${esc(t.team_name||t.team_key)}</td>
+      <td style="padding:4px 8px;color:#7a8ea8;font-size:10px">${esc(t.league)}</td>
       <td style="padding:4px 8px;text-align:right">
-        <input id="cfgcap-${t.team_key}" type="number" value="${t.cap_limit||500000000}" step="1000000"
+        <input id="cfgcap-${esc(t.team_key)}" type="number" value="${Number(t.cap_limit)||500000000}" step="1000000"
           style="width:120px;background:#07101e;border:1px solid #1a2840;color:#c0c4d4;
                  border-radius:4px;padding:3px 7px;font-size:11px;text-align:right">
       </td>
       <td style="padding:4px 8px">
-        <button onclick="cfgSaveCapLimit('${t.team_key}',this)"
+        <button data-team="${esc(t.team_key)}" onclick="cfgSaveCapLimit(this.dataset.team,this)"
           style="font-size:10px;padding:3px 8px;background:#1a2840;color:#9aaabb;
                  border:1px solid #2a3850;border-radius:4px;cursor:pointer">Save</button>
       </td>
@@ -4718,7 +4778,7 @@ async function cfgSaveCapLimit(teamKey, btn) {
   }
   const st = document.getElementById('cfgCapStatus');
   if (st) {
-    st.textContent = r.ok ? (teamKey+' cap updated') : 'Error saving';
+    st.textContent = r.ok ? (teamKey+' cap updated') : '✗ '+teamKey+': '+r.error;
     st.style.color  = r.ok ? '#4ade80' : '#f87171';
     setTimeout(()=>st.textContent='', 3000);
   }
@@ -4727,25 +4787,22 @@ async function cfgSaveCapLimit(teamKey, btn) {
 // ── Feedback log ──────────────────────────────────────────────
 async function loadCommFeedbackLog() {
   if (!S.connected) return;
-  // Commissioner uses service role style — fetch all rows directly
-  const r = await fetch(S.url+'/rest/v1/trade_feedback?select=*&order=created_at.desc&limit=100', {
-    headers:{'apikey':S.key,'Authorization':'Bearer '+sbBearer(),'Accept':'application/json','Accept-Profile':'fantrax'}
-  });
+  const r = await sbGet('trade_feedback', 'select=*&order=created_at.desc&limit=100');
   if (!r.ok) { document.getElementById('commFeedbackBody').innerHTML='<tr><td colspan="8" style="color:#f57373;padding:12px">Error loading feedback log</td></tr>'; return; }
   const rows = await r.json();
   const tbody = document.getElementById('commFeedbackBody');
   if (!rows.length) { tbody.innerHTML='<tr><td colspan="8" style="color:#445;padding:16px;text-align:center">No feedback logged yet</td></tr>'; return; }
   const deltaColor = d => d>0?'#4ade80':d<0?'#f57373':'#7a8ea8';
   tbody.innerHTML = rows.map(fb=>`
-    <tr id="fbrow-${fb.id}">
-      <td style="color:#7a8ea8">${(fb.created_at||'').slice(0,10)}</td>
-      <td style="color:#c0c4d4">${fb.from_team_key||''}</td>
-      <td style="color:#c0c4d4">${fb.about_team_key||''}</td>
-      <td>${fb.response_type||'—'}</td>
-      <td>${fb.fairness||'—'}</td>
-      <td style="color:${deltaColor(fb.rep_delta)};font-weight:600">${fb.rep_delta>0?'+':''}${fb.rep_delta||0}</td>
-      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${fb.detail_note||''}">${fb.detail_note||'—'}</td>
-      <td><button class="comm-dispute-btn ${fb.is_disputed?'disputed':''}" onclick="toggleDispute(${fb.id},${!fb.is_disputed})">${fb.is_disputed?'Disputed':'Clear'}</button></td>
+    <tr id="fbrow-${Number(fb.id)}">
+      <td style="color:#7a8ea8">${esc((fb.created_at||'').slice(0,10))}</td>
+      <td style="color:#c0c4d4">${esc(fb.from_team_key)}</td>
+      <td style="color:#c0c4d4">${esc(fb.about_team_key)}</td>
+      <td>${esc(fb.response_type||'—')}</td>
+      <td>${esc(fb.fairness||'—')}</td>
+      <td style="color:${deltaColor(fb.rep_delta)};font-weight:600">${fb.rep_delta>0?'+':''}${Number(fb.rep_delta)||0}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(fb.detail_note)}">${esc(fb.detail_note||'—')}</td>
+      <td><button class="comm-dispute-btn ${fb.is_disputed?'disputed':''}" onclick="toggleDispute(${Number(fb.id)},${!fb.is_disputed})">${fb.is_disputed?'Disputed':'Clear'}</button></td>
     </tr>`).join('');
 }
 async function toggleDispute(id, newVal) {
@@ -4760,6 +4817,8 @@ async function toggleDispute(id, newVal) {
       btn.textContent = newVal ? 'Disputed' : 'Clear';
     }
     await loadCommFeedbackLog(); // reload for accuracy
+  } else {
+    alert('Not saved: '+r.error);
   }
 }
 
@@ -4857,16 +4916,21 @@ function renderRepBar() {
   scoreEl.textContent = label + ' · ' + Math.round(score);
   scoreEl.style.color = color;
 }
+function repLabelFor(score) { return score < 35 ? 'Unreliable' : score < 65 ? 'Neutral' : 'Trusted'; }
+async function saveRep(teamKey, newScore) {
+  const r = await sbFantraxPatch('trading_reputation', 'team_key=eq.'+teamKey,
+    {rep_score: newScore, rep_label: repLabelFor(newScore), updated_at: new Date().toISOString()});
+  // The user may have switched counterparty while this was saving.
+  if (r.ok && cpRepState.teamKey === teamKey) { cpRepState.score = newScore; renderRepBar(); }
+  return r;
+}
+let repSaving = false;
 async function adjustRep(delta) {
-  if (!cpRepState.teamKey) return;
-  const newScore = Math.max(0, Math.min(100, cpRepState.score + delta));
-  cpRepState.score = newScore;
-  renderRepBar();
-  // Persist to Supabase
-  if (!S.connected) return;
-  const label = newScore < 35 ? 'Unreliable' : newScore < 65 ? 'Neutral' : 'Trusted';
-  await sbFantraxPatch('trading_reputation', 'team_key=eq.'+cpRepState.teamKey,
-    {rep_score: newScore, rep_label: label, updated_at: new Date().toISOString()});
+  if (!cpRepState.teamKey || repSaving) return;
+  repSaving = true;
+  const r = await saveRep(cpRepState.teamKey, Math.max(0, Math.min(100, cpRepState.score + delta)));
+  repSaving = false;
+  if (!r.ok) alert('Reputation not saved: '+r.error);
 }
 
 // ══ OWNER PROFILES SUB-TAB ═══════════════════════════════════
@@ -4906,9 +4970,9 @@ function updateOpRec() {
   const focusMap = { win_now:'Win-Now frame — current-year impact.', transitional:'Transitional — 2027 window assets.', rebuild:'Rebuild — FV and ETA currency.' };
   const needMap = { pitching:'Lead with SP surplus and K/9 rate.', hitting:'Lead with format-adjusted hitting.', closer:'Lead with saves upside.', prospects:'Lead with FV grade and ETA.', bpa:'Lead with highest dynasty value regardless of position.' };
   const lines = [];
-  if (q1_philosophy) lines.push('<strong>Frame:</strong> '+(focusMap[q1_philosophy]||q1_philosophy));
-  if (q2_target_year) lines.push('<strong>Target Window:</strong> '+q2_target_year);
-  if (q4_roster_need) lines.push('<strong>Lead with:</strong> '+(needMap[q4_roster_need]||q4_roster_need));
+  if (q1_philosophy) lines.push('<strong>Frame:</strong> '+(focusMap[q1_philosophy]||esc(q1_philosophy)));
+  if (q2_target_year) lines.push('<strong>Target Window:</strong> '+esc(q2_target_year));
+  if (q4_roster_need) lines.push('<strong>Lead with:</strong> '+(needMap[q4_roster_need]||esc(q4_roster_need)));
   if (q3_asset_pref==='prospects') lines.push('<strong>Currency:</strong> Prospects + FV / format flags.');
   else if (q3_asset_pref==='active_mlb') lines.push('<strong>Currency:</strong> Active MLB contributors.');
   if (q5_risk_tolerance==='ceiling') lines.push('<strong>Risk:</strong> Ceiling seeker — high FV, high variance OK.');
@@ -4947,8 +5011,8 @@ async function opSaveProfile() {
     ...opState,
     updated_at: new Date().toISOString()
   };
-  const r = await sbFantraxPost('owner_profiles', payload);
-  status.textContent = r.ok ? '✓ Saved' : '✗ Failed';
+  const r = await sbFantraxUpsert('owner_profiles', payload);
+  status.textContent = r.ok ? '✓ Saved' : '✗ '+r.error;
   status.style.color = r.ok ? '#4ade80' : '#f57373';
   setTimeout(()=>{ status.style.display='none'; }, 3000);
 }
@@ -4973,8 +5037,8 @@ async function opSaveSelfProfile() {
     ...selfOpState,
     updated_at: new Date().toISOString()
   };
-  const r = await sbFantraxPost('owner_profiles', payload);
-  status.textContent = r.ok ? '✓ Saved' : '✗ Failed';
+  const r = await sbFantraxUpsert('owner_profiles', payload);
+  status.textContent = r.ok ? '✓ Saved' : '✗ '+r.error;
   status.style.color = r.ok ? '#4ade80' : '#f57373';
   setTimeout(()=>{ status.style.display='none'; }, 3000);
 }
@@ -5026,16 +5090,14 @@ async function submitTradeFeedback() {
     detail_note: note||null,
     is_disputed: false
   };
-  const r = await sbFantraxPost('trade_feedback', payload);
-  if (!r.ok) { status.textContent='✗ Failed'; status.style.color='#f57373'; return; }
+  const r = await sbFantraxInsert('trade_feedback', payload);
+  if (!r.ok) { status.textContent='✗ '+r.error; status.style.color='#f57373'; return; }
   // Update rep score
-  const newScore = Math.max(0, Math.min(100, cpRepState.score + delta));
-  cpRepState.score = newScore;
-  renderRepBar();
-  const repLabel = newScore<35?'Unreliable':newScore<65?'Neutral':'Trusted';
-  await sbFantraxPatch('trading_reputation', 'team_key=eq.'+cpKey,
-    { rep_score: newScore, rep_label: repLabel, total_interactions: 999, updated_at: new Date().toISOString() });
-  status.textContent='✓ Logged'; status.style.color='#4ade80';
+  const base = cpRepState.teamKey === cpKey ? cpRepState.score : null;
+  const rep = base === null ? {ok:false, error:'load rosters for this team first'}
+    : await saveRep(cpKey, Math.max(0, Math.min(100, base + delta)));
+  status.textContent = rep.ok ? '✓ Logged' : '⚠ Feedback logged, but reputation not updated: '+rep.error;
+  status.style.color = rep.ok ? '#4ade80' : '#f5a742';
   setTimeout(()=>{
     document.getElementById('tradeFeedbackSection').style.display='none';
     document.getElementById('logOutcomeBtn').style.display='inline-block';
@@ -5043,7 +5105,7 @@ async function submitTradeFeedback() {
     fbState.response=null; fbState.fairness=null;
     document.querySelectorAll('#tradeFeedbackSection .op-btn').forEach(b=>b.classList.remove('active'));
     status.style.display='none';
-  }, 2000);
+  }, rep.ok ? 2000 : 6000);
 }
 
 // ══ CONTRACT DECISIONS ═══════════════════════════════════════════════
@@ -5052,7 +5114,7 @@ const LEAGUE_DATA = {"BDE": [{"player_name": "Bryan Baker", "contract_type": "FA
 // ══ STATE ══════════════════════════════════════════════════════════════════
 const CD = {
   team: 'BDE', players: [], filter: 'UNDECIDED', search: '',
-  mktData: {}, SEASON: 2026, PASSKEY: 'hod2026',
+  mktData: {}, SEASON: 2026, dropped: [],
   ABBR_MAP: {
     // Topps (14)
     'BDE':'BDE','Alien':'XENOMORPH','PAL':'PALADINS','SDD':'DEATHSTROKE',
@@ -5104,7 +5166,6 @@ async function cdBuildMarket() {
 // ══ OPEN ════════════════════════════════════════════════════════════════════
 async function openContractsTab() {
   CD.team = (typeof myTeam==='function'?myTeam():null)||S.myTeam||'BDE';
-  document.getElementById('cd-lock').style.display='none';
   document.getElementById('cd-owner').style.display='';
   document.getElementById('cd-admin').style.display='none';
   await cdBuildMarket();   // always refresh — now includes Rawlings teams from DB
@@ -5154,72 +5215,13 @@ function cdSetupEvents() {
   }
 }
 
-// ══ PASSKEYS ════════════════════════════════════════════════════════════════
-window._adminUnlocked=false;
-
-function checkAdminPasskey(){
-  const inp=document.getElementById('adminKeyInput')||document.getElementById('adminGateInput');
-  const err=document.getElementById('adminGateErr');
-  const st=document.getElementById('adminKeyStatus');
-  if(!inp) return;
-  if(inp.value===CD.PASSKEY){
-    window._adminUnlocked=true; inp.value='';
-    const body=document.getElementById('adminBody');
-    const gate=document.getElementById('adminGate');
-    if(body){body.classList.add('open');body.style.display='';}
-    if(gate) gate.style.display='none';
-    document.getElementById('adminChevron').textContent='▲ collapse';
-    if(st){st.textContent='✓ Unlocked';st.style.color='#4ade80';}
-  } else {
-    inp.value='';
-    if(err) err.style.display='block';
-    if(st){st.textContent='✗ Incorrect';st.style.color='#f87171';}
-    setTimeout(()=>{if(err)err.style.display='none';if(st)st.textContent='';},2000);
-  }
-}
-
-function checkCfgKey(){
-  const inp=document.getElementById('cfgPasskeyInput');
-  const err=document.getElementById('cfgKeyErr');
-  if(!inp) return;
-  if(inp.value===CD.PASSKEY){
-    inp.value='';
-    const gate=document.getElementById('cfgAdminGate');
-    const body=document.getElementById('cfgAdminBody');
-    if(gate) gate.style.display='none';
-    if(body) body.style.display='';
-    // also open the accordion if not already open
-    const ab=document.getElementById('adminBody');
-    if(ab){ab.classList.add('open');ab.style.display='';}
-    document.getElementById('adminChevron').textContent='▲ collapse';
-    cfgLoadCapSettings();
-  } else {
-    inp.value='';
-    if(err){err.style.display='block';setTimeout(()=>err.style.display='none',2000);}
-  }
-}
-
-function checkCdKey(){
-  const inp=document.getElementById('cdKeyInput');
-  const err=document.getElementById('cdKeyErr');
-  if(inp.value===CD.PASSKEY){
-    inp.value='';
-    document.getElementById('cd-lock').style.display='none';
-    document.getElementById('cd-owner').style.display='none';
-    document.getElementById('cd-admin').style.display='';
-    cdLoadLeague();
-  } else {
-    err.style.display='block'; inp.value='';
-    setTimeout(()=>err.style.display='none',2000);
-  }
-}
-function cdShowAdminGate(){
+// ══ ADMIN VIEW ══════════════════════════════════════════════════════════════
+function cdShowAdmin(){
+  if(!S.isComm){ openSignIn(); return; }
   goPanel('panel-cd');
   document.getElementById('cd-owner').style.display='none';
-  document.getElementById('cd-admin').style.display='none';
-  document.getElementById('cd-lock').style.display='';
-  const ki=document.getElementById('cdKeyInput');
-  if(ki){ki.value='';setTimeout(()=>ki.focus(),100);}
+  document.getElementById('cd-admin').style.display='';
+  cdLoadLeague();
 }
 function cdLock(){
   document.getElementById('cd-admin').style.display='none';
@@ -5250,6 +5252,7 @@ async function cdLoadPlayers(){
   const grid=document.getElementById('cd-grid');
   if(grid) grid.innerHTML='<div style="text-align:center;padding:40px;color:#445">Loading...</div>';
   const embedded=(LEAGUE_DATA[CD.team]||[]).map(p=>({...p}));
+  CD.dropped=[];
 
   // Build a cross-league salary map from LEAGUE_DATA (all 14 Topps teams).
   // Salaries are identical between leagues for the same player — the commissioner
@@ -5315,7 +5318,7 @@ async function cdLoadPlayers(){
 
   // ── Sync against current Fantrax roster ─────────────────────────────────
   // v_league_rosters reflects the latest ETL pull.
-  // 1. Remove players no longer on the team (dropped, traded).
+  // 1. Flag players no longer on the team (dropped, traded).
   // 2. Add players picked up from FA after the salary upload.
   try {
     const rResp = await sbSelect('v_league_rosters',
@@ -5326,21 +5329,10 @@ async function cdLoadPlayers(){
       const onRoster = new Set(rRows.map(r => r.player_name));
       const inList   = new Set(CD.players.map(p => p.player_name));
 
-      // 1. Auto-RELEASE players no longer on roster — saves to DB so league view reflects it
-      const droppedPlayers = CD.players.filter(p => !onRoster.has(p.player_name));
-      if (droppedPlayers.length) {
-        droppedPlayers.forEach(p => { p.decision = 'RELEASE'; });
-        // Persist to DB silently
-        const upsertRows = droppedPlayers.map(p => ({
-          team_key: CD.team, player_name: p.player_name,
-          season: CD.SEASON, decision: 'RELEASE',
-          contract_type: p.contract_type, position: p.position,
-          age: p.age, current_salary: p.current_salary,
-          updated_salary: p.updated_salary, fpts_ytd: p.fpts_ytd,
-          fp_per_game: p.fp_per_game,
-        }));
-        sbUpsert('contract_decisions', upsertRows).catch(()=>{});
-      }
+      // 1. Note players no longer on the roster. Nothing is saved here: see cdReleaseDropped().
+      // An empty roster means the feed is missing, not that the whole team was dropped.
+      CD.dropped = rRows.length ? CD.players.filter(p => !onRoster.has(p.player_name)) : [];
+      const pending = CD.dropped.filter(p => p.decision !== 'RELEASE');
 
       // 2. Inject new FA/Minor acquisitions not yet in contract_decisions
       // Exclude '1st'-contract veterans — they don't need an extension decision
@@ -5364,12 +5356,13 @@ async function cdLoadPlayers(){
 
       const msgs = [];
       if (injected.length)       msgs.push(`${injected.length} new pickup(s) added`);
-      if (droppedPlayers.length) msgs.push(`${droppedPlayers.length} dropped player(s) auto-released`);
+      if (pending.length)        msgs.push(`${pending.length} player(s) no longer on the roster`);
+      if (!rRows.length)         msgs.push('Roster feed is empty — could not check for dropped players');
       if (msgs.length) cdStatus(msgs.join(' · '), 'info');
     }
   } catch(_) { /* offline — keep full list */ }
 
-  cdRender(); cdUpdateCap();
+  cdRender(); cdUpdateCap(); cdUpdateDroppedBtn();
 }
 
 // ══ RENDER ══════════════════════════════════════════════════════════════════
@@ -5414,7 +5407,7 @@ function cdRender(){
 }
 
 function cdCard(p){
-  const safe    = p.player_name.replace(/'/g,"&#39;").replace(/"/g,"&quot;");
+  const safe    = esc(p.player_name);
   const isFree  = p.updated_salary <= 2000000;
   const dec     = p.decision;
   const ageRisk = p.age >= 33;
@@ -5455,7 +5448,7 @@ function cdCard(p){
   // ── COL 3: Market context — its own column with room to breathe ─────────────
   const mktCol = hasMkt
     ? `<div style="padding:0 4px;border-left:1px solid #1a2840">
-        <div style="font-size:11px;color:#7a90aa;margin-bottom:6px">${pos0} market (n=${mkt.n})</div>
+        <div style="font-size:11px;color:#7a90aa;margin-bottom:6px">${esc(pos0)} market (n=${mkt.n})</div>
         <div style="display:flex;flex-direction:column;gap:5px">
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
             <span style="font-size:11px;color:#7a90aa">Min</span>
@@ -5479,7 +5472,7 @@ function cdCard(p){
 
   const minorYrNote = isMinor
     ? `<span style="font-size:11px;color:#a78bfa;margin-left:6px">${
-        p.years_remaining > 1 ? p.years_remaining+'yr' : '1yr · decide'}</span>`
+        p.years_remaining > 1 ? esc(p.years_remaining)+'yr' : '1yr · decide'}</span>`
     : '';
 
   const keepLbl = isFA ? '✓ Extend' : '✓ Keep';
@@ -5492,7 +5485,7 @@ function cdCard(p){
     : isFree ? 'border-color:#1a2840;opacity:.72' : 'border-color:#1a2840';
 
   // 4-column grid: player | ask | market | buttons
-  return `<div class="cd-card ${dec}${isFree?' free':''}"
+  return `<div class="cd-card ${esc(dec)}${isFree?' free':''}"
       style="background:#0b1627;border:1px solid;border-radius:7px;
       padding:12px 14px;display:grid;
       grid-template-columns:1fr 130px ${hasMkt?'120px':''} 100px;
@@ -5502,7 +5495,7 @@ function cdCard(p){
     <!-- Col 1: Player identity + stats -->
     <div>
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px">
-        <span style="font-size:13px;font-weight:600;color:#e8f0fe">${p.player_name}</span>
+        <span style="font-size:13px;font-weight:600;color:#e8f0fe">${esc(p.player_name)}</span>
         ${isFA
           ? '<span style="font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(251,191,36,.2);color:#fbbf24;font-weight:700;text-transform:uppercase">FA</span>'
           : '<span style="font-size:9px;padding:1px 5px;border-radius:3px;background:rgba(167,139,250,.2);color:#a78bfa;font-weight:700;text-transform:uppercase">Minor</span>'}
@@ -5511,8 +5504,8 @@ function cdCard(p){
         ${minorYrNote}
       </div>
       <div style="display:flex;gap:14px;flex-wrap:wrap">
-        <span style="font-size:13px;color:#7a90aa">${p.position}</span>
-        <span style="font-size:13px;color:#7a90aa">Age <b style="color:${ageRisk?'#fbbf24':'#cdd6e8'}">${p.age}</b></span>
+        <span style="font-size:13px;color:#7a90aa">${esc(p.position)}</span>
+        <span style="font-size:13px;color:#7a90aa">Age <b style="color:${ageRisk?'#fbbf24':'#cdd6e8'}">${esc(p.age)}</b></span>
         ${p.fpts_ytd
           ? `<span style="font-size:13px;color:#7a90aa">FPts <b style="color:${fptsC}">${p.fpts_ytd.toFixed(0)}</b></span>
              <span style="font-size:13px;color:#7a90aa">FP/G <b style="color:${fpgC}">${p.fp_per_game.toFixed(2)}</b></span>`
@@ -5526,8 +5519,10 @@ function cdCard(p){
     <!-- Col 3: Market (only rendered when data exists) -->
     ${hasMkt ? mktCol : ''}
 
-    <!-- Col 4: Buttons -->
-    <div style="display:flex;flex-direction:column;gap:5px">
+    <!-- Col 4: Decision, plus buttons for commissioners -->
+    <div class="viewer-only" style="font-size:11px;font-weight:600;text-align:center;color:${dec==='KEEP'?'#4ade80':dec==='RELEASE'?'#f87171':'#7a90aa'}">
+      ${dec==='KEEP'?keepLbl:dec==='RELEASE'?relLbl:'Undecided'}</div>
+    <div class="comm-only" style="display:flex;flex-direction:column;gap:5px">
       <button class="cd-btn cd-btn-k ${dec==='KEEP'?'on':''}"
         data-player="${safe}" data-cd-action="KEEP">${keepLbl}</button>
       <button class="cd-btn cd-btn-r ${dec==='RELEASE'?'on':''}"
@@ -5540,23 +5535,42 @@ function cdCard(p){
   </div>`;
 }
 // ══ DECIDE ══════════════════════════════════════════════════════════════════
+const cdRow=(p,team,decision)=>({
+  team_key:team,season:CD.SEASON,player_name:p.player_name,decision,
+  updated_salary:p.updated_salary,current_salary:p.current_salary,
+  contract_type:p.contract_type,position:p.position,
+  age:p.age,fpts_ytd:p.fpts_ytd,fp_per_game:p.fp_per_game,notes:p.notes||'',
+});
 async function cdDecide(name,decision){
-  name=name.replace(/&#39;/g,"'").replace(/&quot;/g,'"');
   const p=CD.players.find(x=>x.player_name===name);
   if(!p) return;
+  cdStatus(`Saving ${name}…`,'info');
+  const r=await sbUpsert('contract_decisions',[cdRow(p,CD.team,decision)]);
+  // Change the card only after the database confirms it.
+  if(!r.ok){cdStatus(`✗ ${name} not saved: ${r.error}`,'err');return;}
   p.decision=decision; cdRender(); cdUpdateCap();
   const ls=document.getElementById('cdLastSaved');
-  try{
-    await sbUpsert('contract_decisions',[{
-      team_key:CD.team,season:CD.SEASON,player_name:name,decision,
-      updated_salary:p.updated_salary,current_salary:p.current_salary,
-      contract_type:p.contract_type,position:p.position,
-      age:p.age,fpts_ytd:p.fpts_ytd,fp_per_game:p.fp_per_game,notes:'',
-    }]);
-    if(ls){ls.textContent='Saved '+new Date().toLocaleTimeString();ls.style.display='inline';}
-    cdStatus(`✓ ${name} → ${decision}`,'ok');
-    setTimeout(()=>{const el=document.getElementById('cd-status');if(el)el.style.display='none';},2000);
-  }catch(e){cdStatus('Save failed: '+e.message,'err');}
+  if(ls){ls.textContent='Saved '+new Date().toLocaleTimeString();ls.style.display='inline';}
+  cdStatus(`✓ ${name} → ${decision}`,'ok');
+  setTimeout(()=>{const el=document.getElementById('cd-status');if(el)el.style.display='none';},2000);
+}
+// Players with a decision on file who are no longer on the roster. Runs only when a commissioner asks.
+function cdUpdateDroppedBtn(){
+  const btn=document.getElementById('cdReleaseDroppedBtn');
+  const n=CD.dropped.filter(p=>p.decision!=='RELEASE').length;
+  btn.style.display=n?'':'none';
+  btn.textContent=`Release ${n} off-roster player${n===1?'':'s'}`;
+}
+async function cdReleaseDropped(){
+  const team=CD.team, list=CD.dropped.filter(p=>p.decision!=='RELEASE');
+  if(!list.length) return;
+  if(!confirm(`Mark ${list.length} player(s) RELEASE for ${team}? They are not on the current roster:\n\n`
+    +list.map(p=>p.player_name).join('\n'))) return;
+  const r=await sbUpsert('contract_decisions',list.map(p=>cdRow(p,team,'RELEASE')));
+  if(!r.ok){cdStatus('✗ Release not saved: '+r.error,'err');return;}
+  list.forEach(p=>{p.decision='RELEASE';});
+  cdRender(); cdUpdateCap(); cdUpdateDroppedBtn();
+  cdStatus(`✓ ${list.length} player(s) released`,'ok');
 }
 
 // ══ CAP BAR ══════════════════════════════════════════════════════════════════
@@ -5618,11 +5632,11 @@ async function cdLoadLeague(){
           <th style="color:#5a7a9a">?</th><th>Keep%</th>
         </tr></thead><tbody>`;
         for(const p of players){
-          const k=p.teams_keeping||0,r=p.teams_releasing||0,u=p.teams_undecided||0;
+          const k=Number(p.teams_keeping)||0,r=Number(p.teams_releasing)||0,u=Number(p.teams_undecided)||0;
           const tot=k+r+u,kp=tot>0?Math.round(k/tot*100):0,rp=tot>0?Math.round(r/tot*100):0;
           html+=`<tr>
-            <td style="font-weight:600;color:#e8f0fe">${p.player_name}</td>
-            <td style="color:#7a90aa">${p.position||'—'}</td><td>${p.age||'—'}</td>
+            <td style="font-weight:600;color:#e8f0fe">${esc(p.player_name)}</td>
+            <td style="color:#7a90aa">${esc(p.position||'—')}</td><td>${esc(p.age||'—')}</td>
             <td>${(p.fpts_ytd||0).toFixed(0)}</td><td>${(p.fp_per_game||0).toFixed(2)}</td>
             <td style="color:#fbbf24">$${((p.updated_salary||0)/1e6).toFixed(1)}M</td>
             <td style="color:#4ade80">${k}</td><td style="color:#f87171">${r}</td>
@@ -5638,7 +5652,7 @@ async function cdLoadLeague(){
       }
     }
     el.innerHTML=html;
-  }catch(e){el.innerHTML=`<div style="color:#f87171;padding:20px">Error: ${e.message}</div>`;}
+  }catch(e){el.innerHTML=`<div style="color:#f87171;padding:20px">Error: ${esc(e.message)}</div>`;}
 }
 
 // adminToggleLeagueView — Load/Hide toggle button for Configure tab
@@ -5680,12 +5694,12 @@ async function adminLoadLeagueView(){
           padding:1px 7px;font-size:10px;margin-left:6px">${players.length} players</span>
       </div>${tblHdr}`;
       for(const p of players){
-        const k=p.teams_keeping||0,r=p.teams_releasing||0,u=p.teams_undecided||0;
+        const k=Number(p.teams_keeping)||0,r=Number(p.teams_releasing)||0,u=Number(p.teams_undecided)||0;
         const tot=k+r+u,kp=tot>0?Math.round(k/tot*100):0,rp=tot>0?Math.round(r/tot*100):0;
         html+=`<tr>
-          <td style="font-weight:600;color:#e8f0fe">${p.player_name}</td>
-          <td style="color:#7a90aa">${p.contract_type}</td>
-          <td style="color:#7a90aa">${p.position||'—'}</td>
+          <td style="font-weight:600;color:#e8f0fe">${esc(p.player_name)}</td>
+          <td style="color:#7a90aa">${esc(p.contract_type)}</td>
+          <td style="color:#7a90aa">${esc(p.position||'—')}</td>
           <td>${(p.fpts_ytd||0).toFixed(0)}</td>
           <td style="color:#fbbf24">$${((p.updated_salary||0)/1e6).toFixed(1)}M</td>
           <td style="color:#4ade80">${k}</td><td style="color:#f87171">${r}</td>
@@ -5700,13 +5714,18 @@ async function adminLoadLeagueView(){
       html+='</tbody></table>';
     }
     el.innerHTML=html;
-  }catch(e){el.innerHTML=`<div style="color:#f87171">Error: ${e.message}</div>`;}
+  }catch(e){el.innerHTML=`<div style="color:#f87171">Error: ${esc(e.message)}</div>`;}
 }
 
 // ══ FILE UPLOAD ═══════════════════════════════════════════════════════════
 async function cdHandleFile(file){
-  if(!file||typeof XLSX==='undefined') return;
   const log=document.getElementById('cd-log');
+  if(!file) return;
+  if(!S.isComm||typeof XLSX==='undefined'){
+    log.style.display='block';
+    log.textContent=S.isComm?'ERROR: spreadsheet library did not load — reload the page\n':'ERROR: sign in as a commissioner to upload\n';
+    return;
+  }
   log.style.display='block'; log.textContent=`Reading: ${file.name}\n`;
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
   // Read ALL sheets that contain Player + Status columns (handles separate Topps/Rawlings sheets)
@@ -5722,13 +5741,24 @@ async function cdHandleFile(file){
     }
   }
   log.textContent+=`Total rows: ${raw.length}\n`;
+  if(!raw.length){log.textContent+='ERROR: no player rows found. Nothing was uploaded.\n';return;}
 
   // CRITICAL: fetch existing decisions AND notes from DB before upserting so
   // re-uploads never wipe owner decisions or notes. Only truly new rows default to UNDECIDED.
   log.textContent+=`Fetching existing decisions from DB...\n`;
-  const existResp=await sbSelect('contract_decisions',
-    `select=team_key,player_name,decision,notes&season=eq.${CD.SEASON}&limit=5000`);
-  const existRows=existResp.ok?await existResp.json():[];
+  const existRows=[];
+  for(;;){
+    // The API caps rows per response, so page until an empty one comes back.
+    const resp=await sbSelect('contract_decisions',
+      `select=team_key,player_name,decision,notes&season=eq.${CD.SEASON}&order=team_key,player_name&limit=1000&offset=${existRows.length}`);
+    if(!resp.ok){
+      log.textContent+=`ERROR: could not read existing decisions (HTTP ${resp.status}). Nothing was uploaded.\n`;
+      return;
+    }
+    const rows=await resp.json();
+    if(!rows.length) break;
+    existRows.push(...rows);
+  }
   const existMap={};  // { team_key: { player_name: {decision, notes} } }
   existRows.forEach(r=>{
     if(!existMap[r.team_key]) existMap[r.team_key]={};
@@ -5766,14 +5796,14 @@ async function cdHandleFile(file){
     });
     log.textContent+=`  ${tk}: ${teamRows.length}\n`;
   }
+  if(!allRows.length){log.textContent+='ERROR: no FA or Minor rows matched a known team. Nothing was uploaded.\n';return;}
   log.textContent+=`\nSaving ${allRows.length} rows...\n`;
   try{
     let errors=0;
     for(let i=0;i<allRows.length;i+=100){
       const resp=await sbUpsert('contract_decisions',allRows.slice(i,i+100));
       if(!resp.ok){
-        const errText=await resp.text().catch(()=>'(no body)');
-        log.textContent+=`  ✗ Batch ${Math.floor(i/100)+1} failed (HTTP ${resp.status}): ${errText.slice(0,200)}\n`;
+        log.textContent+=`  ✗ Batch ${Math.floor(i/100)+1} failed: ${resp.error}\n`;
         errors++;
       }
     }
@@ -5795,10 +5825,11 @@ async function cfgUploadContracts(file){
   const cdLog=document.getElementById('cd-log');
   const origLog=cdLog?cdLog.cloneNode(true):null;
   if(cdLog){cdLog.style.display='block';cdLog.textContent='';}
-  await cdHandleFile(file);
+  try{ await cdHandleFile(file); }
+  catch(e){ if(cdLog) cdLog.textContent+=`ERROR: ${e.message}\n`; }
   // Mirror output to cfg log
   if(log&&cdLog) log.textContent=cdLog.textContent;
-  if(res) res.textContent=cdLog&&cdLog.textContent.includes('ERROR')?'✗ Error — see log above':'✓ All rows saved';
+  if(res) res.textContent=cdLog&&cdLog.textContent.includes('rows saved')?'✓ All rows saved':'✗ Not fully saved — see log above';
 }
 
 // ══ EXPORT ════════════════════════════════════════════════════════════════
@@ -5876,7 +5907,7 @@ const tierHTML = t => {
     below:'tier-below','below average':'tier-below',low:'tier-below',
     replacement:'tier-repl',repl:'tier-repl'
   };
-  return '<span class="'+(tm[(t||'').toLowerCase()]||'tier-avg')+'">'+t+'</span>';
+  return '<span class="'+(tm[(t||'').toLowerCase()]||'tier-avg')+'">'+esc(t)+'</span>';
 };
 const fmtM = v => v==null?'—':Math.abs(v)>=1e6?(v<0?'-':''+'$'+Math.abs(v/1e6).toFixed(1)+'M'):'$'+Math.round(v/1000)+'K';
 
@@ -5945,12 +5976,12 @@ function liSurpFilter(btn,f) {
   document.getElementById('surplusBody').innerHTML=d.slice(0,60).map(r=>{
     const sc=r.surplus>10?'surplus-pos':r.surplus<-10?'surplus-neg':'surplus-neu';
     return '<tr><td class="'+sc+'">'+(r.surplus>0?'+':'')+r.surplus+'</td>'
-      +'<td style="color:#c0c4d4;font-weight:500">'+r.name+'</td>'
-      +'<td style="color:#7a8ea8;font-size:10px">'+r.team+'</td>'
-      +'<td style="color:#9aaabb">'+r.pos+'</td>'
+      +'<td style="color:#c0c4d4;font-weight:500">'+esc(r.name)+'</td>'
+      +'<td style="color:#7a8ea8;font-size:10px">'+esc(r.team)+'</td>'
+      +'<td style="color:#9aaabb">'+esc(r.pos)+'</td>'
       +'<td style="color:#c0c4d4;font-weight:600">'+r.pts+'</td>'
       +'<td style="color:#9aaabb">'+fmtM(r.salary)+'</td>'
-      +'<td style="color:#9aaabb">'+r.yrs+'</td>'
+      +'<td style="color:#9aaabb">'+esc(r.yrs)+'</td>'
       +'<td>'+tierHTML(r.tier)+'</td></tr>';
   }).join('');
 }
@@ -5974,12 +6005,12 @@ function liFmtFilter(btn,f) {
     const sc=r.premium>20?'surplus-pos':r.premium<-10?'surplus-neg':'surplus-neu';
     const fl=(r.flag||'').split('|').map(x=>(fmap[x.trim()]||x.trim())).join(' ');
     return '<tr><td class="'+sc+'">'+(r.premium>=0?'+':'')+r.premium+' pts</td>'
-      +'<td style="color:#c0c4d4;font-weight:500">'+r.name+'</td>'
-      +'<td style="color:#7a8ea8;font-size:10px">'+r.team+'</td>'
-      +'<td style="color:#9aaabb">'+r.pos+'</td>'
+      +'<td style="color:#c0c4d4;font-weight:500">'+esc(r.name)+'</td>'
+      +'<td style="color:#7a8ea8;font-size:10px">'+esc(r.team)+'</td>'
+      +'<td style="color:#9aaabb">'+esc(r.pos)+'</td>'
       +'<td style="color:#c0c4d4">x'+r.mult.toFixed(2)+'</td>'
       +'<td style="color:#c0c4d4;font-weight:600">'+r.pts+'</td>'
-      +'<td style="font-size:10px;color:#9aaabb">'+fl+'</td></tr>';
+      +'<td style="font-size:10px;color:#9aaabb">'+esc(fl)+'</td></tr>';
   }).join('');
 }
 
@@ -6000,7 +6031,7 @@ function renderLiCap(tkFilter) {
     const pct=Math.min(100,Math.round(r.yr1/r.cap*100));
     const bc=pct>=100?'cap-over':pct>=85?'cap-warn':'cap-ok';
     const sc=space<0?'#f87171':space<5e6?'#fbbf24':'#4ade80';
-    return '<tr><td style="color:#c0c4d4;font-weight:500">'+r.name+'</td>'
+    return '<tr><td style="color:#c0c4d4;font-weight:500">'+esc(r.name)+'</td>'
       +'<td><div style="display:flex;align-items:center;gap:6px"><div class="cap-bar-wrap"><div class="cap-bar-fill '+bc+'" style="width:'+pct+'%"></div></div><span style="font-size:10px;color:#9aaabb">'+fmtM(r.yr1)+'</span></div></td>'
       +'<td style="color:#9aaabb;font-size:10px">'+fmtM(r.yr2)+'</td>'
       +'<td style="color:#9aaabb;font-size:10px">'+fmtM(r.yr3)+'</td>'
@@ -6023,7 +6054,7 @@ function renderLiWinCurves(pl) {
     const pct=Math.round(e.val/mx*100);
     const hue=i<7?'#4ade80':i<14?'#7ab3f5':i<21?'#fbbf24':'#f87171';
     return '<div class="win-row" style="break-inside:avoid">'
-      +'<div class="win-label" title="'+e.name+'">#'+(i+1)+' '+e.name+'</div>'
+      +'<div class="win-label" title="'+esc(e.name)+'">#'+(i+1)+' '+esc(e.name)+'</div>'
       +'<div class="win-bar-wrap"><div class="win-bar" style="width:'+pct+'%;background:'+hue+'">'+(pct>30?e.val.toLocaleString():'')+'</div></div>'
       +'<div class="win-val">'+(pct<=30?e.val.toLocaleString():'')+'</div></div>';
   }).join('');
@@ -6043,7 +6074,7 @@ function renderLiScarcity(pl) {
     const col=r.mult>1.0?'#4ade80':r.mult===1.0?'#7ab3f5':'#9aaabb';
     return '<div class="scar-card"><div class="scar-pos">'+r.pos+'<span style="color:'+col+';font-size:9px;font-weight:700;margin-left:6px">x'+r.mult.toFixed(2)+'</span></div>'
       +'<div class="scar-mult">'+r.count+' rostered</div>'
-      +'<div class="scar-depth"><div style="color:#c0c4d4">Top: '+r.topName+' ('+r.top+')</div><div>Median: '+r.median+'</div></div></div>';
+      +'<div class="scar-depth"><div style="color:#c0c4d4">Top: '+esc(r.topName)+' ('+r.top+')</div><div>Median: '+r.median+'</div></div></div>';
   }).join('');
 }
 
@@ -6064,7 +6095,7 @@ function renderLiRisk(pl) {
     borderWidth:1
   }));
   document.getElementById('riskLegend').innerHTML=posG.map(pos=>
-    '<span style="font-size:9px;padding:2px 6px;border-radius:3px;background:'+(POS_CLR[pos]||'#7a8ea8')+'22;border:1px solid '+(POS_CLR[pos]||'#7a8ea8')+'55;color:'+(POS_CLR[pos]||'#7a8ea8')+'">'+pos+'</span>'
+    '<span style="font-size:9px;padding:2px 6px;border-radius:3px;background:'+(POS_CLR[pos]||'#7a8ea8')+'22;border:1px solid '+(POS_CLR[pos]||'#7a8ea8')+'55;color:'+(POS_CLR[pos]||'#7a8ea8')+'">'+esc(pos)+'</span>'
   ).join('');
   if (riskChart) { riskChart.destroy(); riskChart=null; }
   const ctx=document.getElementById('dynastyRiskChart').getContext('2d');
@@ -6095,8 +6126,8 @@ function renderLiPortfolio(tk, pl) {
                surplus:Math.round(p.surplus_value!=null?p.surplus_value:p.pts_mid-(p.salary/MARKET_RATE))}))
     .sort((a,b)=>b.surplus-a.surplus).slice(0,5);
   document.getElementById('portSurplus').innerHTML=surp.length?surp.map(p=>
-    '<div class="port-card"><div class="port-name">'+p.name+(isAll?' <span style="font-size:9px;color:#7a8ea8">('+p.team+')</span>':'')+'</div>'
-    +'<div class="port-meta">'+p.pos+' · '+fmtM(p.sal)+'/yr</div>'
+    '<div class="port-card"><div class="port-name">'+esc(p.name)+(isAll?' <span style="font-size:9px;color:#7a8ea8">('+esc(p.team)+')</span>':'')+'</div>'
+    +'<div class="port-meta">'+esc(p.pos)+' · '+fmtM(p.sal)+'/yr</div>'
     +'<div class="port-val surplus-pos">'+(p.surplus>0?'+':'')+p.surplus+' surplus</div></div>'
   ).join(''):'<div style="color:#445;font-size:11px;padding:8px">No data</div>';
 
@@ -6107,8 +6138,8 @@ function renderLiPortfolio(tk, pl) {
                premium:Math.round(p.pts_mid*(p.format_mult-1))}))
     .sort((a,b)=>b.premium-a.premium).slice(0,5);
   document.getElementById('portFormat').innerHTML=fmt.length?fmt.map(p=>
-    '<div class="port-card"><div class="port-name">'+p.name+(isAll?' <span style="font-size:9px;color:#7a8ea8">('+p.team+')</span>':'')+'</div>'
-    +'<div class="port-meta">'+p.pos+' · x'+p.mult.toFixed(2)+'</div>'
+    '<div class="port-card"><div class="port-name">'+esc(p.name)+(isAll?' <span style="font-size:9px;color:#7a8ea8">('+esc(p.team)+')</span>':'')+'</div>'
+    +'<div class="port-meta">'+esc(p.pos)+' · x'+p.mult.toFixed(2)+'</div>'
     +'<div class="port-val" style="color:#a78bfa">+'+p.premium+' format pts</div></div>'
   ).join(''):'<div style="color:#445;font-size:11px;padding:8px">No format boosted players</div>';
 
@@ -6133,7 +6164,7 @@ function renderLiPortfolio(tk, pl) {
     document.getElementById('portCap').innerHTML=top5.map(r=>{
       const space=Number(r.cap_limit)-Number(r.yr1_salary);
       const sc=space<0?'#f87171':space<5e6?'#fbbf24':'#4ade80';
-      return '<div class="port-card"><div class="port-name">'+(r.team_name||r.team_key)+'</div>'
+      return '<div class="port-card"><div class="port-name">'+esc(r.team_name||r.team_key)+'</div>'
         +'<div class="port-meta">'+fmtM(Number(r.yr1_salary))+' / '+fmtM(Number(r.cap_limit))+' cap</div>'
         +'<div class="port-val" style="color:'+sc+'">'+(space>=0?'+':'')+fmtM(space)+' space</div></div>';
     }).join('');
@@ -6226,11 +6257,10 @@ function liCmpSearch(idx, q) {
   if (!matches.length) { dd.style.display='none'; return; }
   dd.style.display='block';
   dd.innerHTML=matches.map(p=>{
-    const nm=p.player_name.replace(/'/g,'&#39;');
     return `<div style="padding:7px 12px;cursor:pointer;font-size:11px;color:#c0c4d4;border-bottom:1px solid #1a2535"
-      onmousedown="liCmpSelect(${idx},'${nm}')"
+      data-name="${esc(p.player_name)}" onmousedown="liCmpSelect(${idx},this.dataset.name)"
       onmouseover="this.style.background='#1a2744'" onmouseout="this.style.background=''">
-      ${p.player_name} <span style="color:#7a8ea8;font-size:10px">${p.team_key} · ${p.pos_group||p.position||''}</span>
+      ${esc(p.player_name)} <span style="color:#7a8ea8;font-size:10px">${esc(p.team_key)} · ${esc(p.pos_group||p.position)}</span>
     </div>`;
   }).join('');
 }
@@ -6277,8 +6307,8 @@ function renderLiComparison() {
     const yrs=r.years_remaining!=null?r.years_remaining+'yr':'';
     const sal=r.salary?fmtM(r.salary)+'/yr':'';
     html+=`<div>
-      <div style="font-size:13px;font-weight:700;color:${PCLR[i]}">${p.name}</div>
-      <div style="font-size:10px;color:#9aaabb;margin-top:2px">${r.team_key} · ${r.pos_group||r.position||'—'} · ${[ctype,sal,yrs].filter(Boolean).join(' · ')}</div>
+      <div style="font-size:13px;font-weight:700;color:${PCLR[i]}">${esc(p.name)}</div>
+      <div style="font-size:10px;color:#9aaabb;margin-top:2px">${esc(r.team_key)} · ${esc(r.pos_group||r.position||'—')} · ${esc([ctype,sal,yrs].filter(Boolean).join(' · '))}</div>
       <div style="font-size:10px;color:#445;margin-top:1px">${liCmpIsP(r)?'Pitcher':'Hitter'} — pctile vs ${pools[i].length} peers</div>
     </div>`;
   });
@@ -6387,7 +6417,7 @@ function renderLiComparison() {
     const flags=(r.format_flag||'').split('|').map(f=>f.trim()).filter(f=>f&&f!=='NEUTRAL');
     html+=`<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
       ${tierHTML(r.cost_tier||'')}
-      ${flags.map(f=>'<span style="font-size:9px;color:#a78bfa;background:#120e20;border:1px solid #4a3aa7;border-radius:3px;padding:1px 5px">'+f+'</span>').join('')}
+      ${flags.map(f=>'<span style="font-size:9px;color:#a78bfa;background:#120e20;border:1px solid #4a3aa7;border-radius:3px;padding:1px 5px">'+esc(f)+'</span>').join('')}
     </div>`;
   });
   html+='</div>';
