@@ -741,10 +741,10 @@ body.is-comm .viewer-only{display:none!important}
       <span class="cp-rep-label">Trading Reputation</span>
       <button class="cp-rep-btn comm-only" onclick="adjustRep(-5)" title="Lower rep">−</button>
       <div class="cp-rep-track" style="margin:0 4px">
-        <div class="cp-rep-fill" id="cpRepFill" style="width:50%;background:#4ade80"></div>
+        <div class="cp-rep-fill" id="cpRepFill" style="width:0%;background:#4ade80"></div>
       </div>
       <button class="cp-rep-btn comm-only" onclick="adjustRep(+5)" title="Raise rep">+</button>
-      <span class="cp-rep-score" id="cpRepScore">Neutral · 50</span>
+      <span class="cp-rep-score" id="cpRepScore">—</span>
     </div>
     <div class="cp-info-grid">
       <div class="cp-info-row"><span class="cp-info-key">Team Focus</span><span class="cp-info-val" id="cpTeamFocus">—</span></div>
@@ -1215,7 +1215,7 @@ body.is-comm .viewer-only{display:none!important}
   <div id="cd-owner">
     <!-- Auto-save notice -->
     <div class="viewer-only" style="font-size:11px;color:#7a90aa;margin-bottom:10px">
-      👁 View only. A commissioner records Keep / Release decisions — send yours to them.
+      👁 View only. Keep / Release decisions are visible to commissioners only. Asking salaries here come from the list built into this page.
     </div>
     <div class="comm-only" style="font-size:10px;color:#7a90aa;margin-bottom:10px;display:flex;align-items:center;gap:6px">
       <span style="background:rgba(74,222,128,.12);border:1px solid #4ade80;color:#4ade80;
@@ -1227,17 +1227,17 @@ body.is-comm .viewer-only{display:none!important}
     <!-- Summary bar -->
     <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;
       padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #1a2840">
-      <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Decisions Made</div>
+      <div class="comm-only"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Decisions Made</div>
         <div style="font-size:14px;font-weight:600" id="cd-decided">—</div></div>
-      <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Extending</div>
+      <div class="comm-only"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Extending</div>
         <div style="font-size:14px;font-weight:600;color:#fbbf24" id="cd-keep-cost">$0M</div></div>
-      <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">To Auction</div>
+      <div class="comm-only"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">To Auction</div>
         <div style="font-size:14px;font-weight:600;color:#4ade80" id="cd-release">0</div></div>
-      <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Undecided</div>
+      <div class="comm-only"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Undecided</div>
         <div style="font-size:14px;font-weight:600" id="cd-undecided">0</div></div>
       <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Max Exposure</div>
         <div style="font-size:14px;font-weight:600;color:#fbbf24" id="cd-max">$0M</div></div>
-      <div><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Savings vs Max</div>
+      <div class="comm-only"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:#7a90aa">Savings vs Max</div>
         <div style="font-size:14px;font-weight:600;color:#4ade80" id="cd-savings">$0M</div></div>
       <div style="margin-left:auto;display:flex;gap:8px">
         <button id="cdReleaseDroppedBtn" class="comm-only" onclick="cdReleaseDropped()"
@@ -1249,7 +1249,7 @@ body.is-comm .viewer-only{display:none!important}
           title="Commissioner upload & league view">
           ⚙ Admin
         </button>
-        <button onclick="cdExportMy()"
+        <button class="comm-only" onclick="cdExportMy()"
           style="background:#0f1e35;border:1px solid #1a2840;color:#7a90aa;
           padding:5px 12px;border-radius:5px;font-size:11px;cursor:pointer">
           ⬇ Export My Decisions
@@ -1263,9 +1263,9 @@ body.is-comm .viewer-only{display:none!important}
       <button class="cd-fbtn" data-f="FA">FA Extensions</button>
       <button class="cd-fbtn" data-f="Minor">Minors</button>
       <button class="cd-fbtn" data-f="REAL">Real Decisions</button>
-      <button class="cd-fbtn active" data-f="UNDECIDED">Undecided</button>
-      <button class="cd-fbtn" data-f="KEEP">Keeping</button>
-      <button class="cd-fbtn" data-f="RELEASE">Releasing</button>
+      <button class="cd-fbtn comm-only active" data-f="UNDECIDED">Undecided</button>
+      <button class="cd-fbtn comm-only" data-f="KEEP">Keeping</button>
+      <button class="cd-fbtn comm-only" data-f="RELEASE">Releasing</button>
       <div style="margin-left:auto">
         <input id="cd-search" type="text" placeholder="Search player..."
           style="background:#0f1e35;border:1px solid #1a2840;color:#cdd6e8;
@@ -1953,7 +1953,16 @@ async function authApply(session, event) {
       switchStaTab(document.querySelector('[data-stapanel="sta-diagnostic"]'));
     }
   }
-  if (S.isComm !== was && document.getElementById('panel-cd').classList.contains('active')) cdRender();
+  if (S.isComm !== was) {
+    // Decisions and reputation differ by role: drop what is held, then reload what is on screen.
+    CD.players = []; CD.mktData = {}; CD.load = (CD.load||0) + 1;
+    for (const id of ['cd-grid','cd-league-content','adminLeagueViewContent']) {
+      const el = document.getElementById(id); if (el) el.textContent = '';
+    }
+    cdUpdateCap();
+    if (cpRepState.teamKey) loadCpContextCard(cpRepState.teamKey);
+    if (document.getElementById('panel-cd').classList.contains('active')) { await cdBuildMarket(); await cdLoadPlayers(); }
+  }
 }
 async function openSignIn() {
   if (S.token) return;   // signed in without commissioner access: the label already says so
@@ -4797,6 +4806,8 @@ const ARCH_FOCUS_MAP = {
 async function loadCpContextCard(cpKey) {
   if (!cpKey) { document.getElementById('cpContextCard').style.display='none'; return; }
   cpRepState.teamKey = cpKey;
+  cpRepState.score = null;   // unknown until it loads
+  renderRepBar();
 
   // Team name
   const teamNames = { BDE:'DirkDiggler', PALADINS:'Paladins', DEATHSTROKE:'Deathstroke', RIDDLE:'Riddle me This',
@@ -4812,9 +4823,9 @@ async function loadCpContextCard(cpKey) {
   // Load rep score
   if (S.connected) {
     const rr = await sbGet('trading_reputation', 'select=rep_score,rep_label&team_key=eq.'+cpKey);
-    if (rr.ok) {
+    if (rr.ok && S.isComm) {
       const rd = await rr.json();
-      if (rd.length) { cpRepState.score = parseFloat(rd[0].rep_score)||50; }
+      if (cpRepState.teamKey === cpKey) cpRepState.score = rd.length ? (parseFloat(rd[0].rep_score)||50) : 50;
     }
   }
   renderRepBar();
@@ -4864,6 +4875,12 @@ function renderRepBar() {
   const score = cpRepState.score;
   const fill = document.getElementById('cpRepFill');
   const scoreEl = document.getElementById('cpRepScore');
+  if (score === null) {
+    fill.style.width = '0%';
+    scoreEl.textContent = S.isComm ? 'Not loaded' : 'Commissioners only';
+    scoreEl.style.color = '#7a90aa';
+    return;
+  }
   // Color: red <35, yellow 35-65, green >65
   const color = score < 35 ? '#f57373' : score < 65 ? '#f5a742' : '#4ade80';
   const label = score < 35 ? 'Unreliable' : score < 65 ? 'Neutral' : 'Trusted';
@@ -4882,7 +4899,7 @@ async function saveRep(teamKey, newScore) {
 }
 let repSaving = false;
 async function adjustRep(delta) {
-  if (!cpRepState.teamKey || repSaving) return;
+  if (!cpRepState.teamKey || cpRepState.score === null || repSaving) return;
   repSaving = true;
   const r = await saveRep(cpRepState.teamKey, Math.max(0, Math.min(100, cpRepState.score + delta)));
   repSaving = false;
@@ -5205,6 +5222,7 @@ function clearTeamNotes(){
 
 // ══ LOAD PLAYERS ════════════════════════════════════════════════════════════
 async function cdLoadPlayers(){
+  const load=CD.load=(CD.load||0)+1;   // a newer load (team change, sign-in or sign-out) wins
   const grid=document.getElementById('cd-grid');
   if(grid) grid.innerHTML='<div style="text-align:center;padding:40px;color:#445">Loading...</div>';
   const embedded=(LEAGUE_DATA[CD.team]||[]).map(p=>({...p}));
@@ -5225,6 +5243,7 @@ async function cdLoadPlayers(){
     const resp=await sbSelect('contract_decisions',
       `team_key=eq.${CD.team}&season=eq.${CD.SEASON}&order=contract_type,updated_salary.desc`);
     const rows=resp.ok?await resp.json():[];
+    if(load!==CD.load) return;
     if(embedded.length){
       // Topps path: LEAGUE_DATA is base; overlay decision, notes, AND updated_salary from DB.
       // Only use DB updated_salary if it is ABOVE $2M — meaning the commissioner xlsx upload
@@ -5263,10 +5282,11 @@ async function cdLoadPlayers(){
     } else {
       // No data yet — admin needs to upload salary file
       CD.players=[];
-      if(!embedded.length)
+      if(!embedded.length&&S.isComm)
         cdStatus('No player data for this team — Commissioner must upload salary file','warn');
     }
   }catch(e){
+    if(load!==CD.load) return;
     CD.players=embedded;
     cdStatus('Using embedded data (offline)','warn');
     setTimeout(()=>{const el=document.getElementById('cd-status');if(el)el.style.display='none';},3000);
@@ -5282,6 +5302,7 @@ async function cdLoadPlayers(){
       `contract_type,salary,years_remaining,pts_actual_ytd,pts_per_game&limit=500`);
     if (rResp.ok) {
       const rRows    = await rResp.json();
+      if (load !== CD.load) return;
       const onRoster = new Set(rRows.map(r => r.player_name));
       const inList   = new Set(CD.players.map(p => p.player_name));
 
@@ -5292,7 +5313,8 @@ async function cdLoadPlayers(){
 
       // 2. Inject new FA/Minor acquisitions not yet in contract_decisions
       // Exclude '1st'-contract veterans — they don't need an extension decision
-      const newPickups = rRows.filter(r =>
+      // Commissioners only: visitors cannot load the real asks, so a pickup would show a wrong one.
+      const newPickups = !S.isComm ? [] : rRows.filter(r =>
         !inList.has(r.player_name) &&
         (r.contract_type === 'FA' || r.contract_type === 'Minor')
       );
@@ -5312,19 +5334,26 @@ async function cdLoadPlayers(){
 
       const msgs = [];
       if (injected.length)       msgs.push(`${injected.length} new pickup(s) added`);
-      if (pending.length)        msgs.push(`${pending.length} player(s) no longer on the roster`);
+      if (S.isComm && pending.length) msgs.push(`${pending.length} player(s) no longer on the roster`);
       if (!rRows.length)         msgs.push('Roster feed is empty — could not check for dropped players');
       if (msgs.length) cdStatus(msgs.join(' · '), 'info');
     }
   } catch(_) { /* offline — keep full list */ }
 
+  if (load !== CD.load) return;
   cdRender(); cdUpdateCap(); cdUpdateDroppedBtn();
 }
 
 // ══ RENDER ══════════════════════════════════════════════════════════════════
 function cdRender(){
   let players=[...CD.players];
-  const f=CD.filter,q=CD.search;
+  // Visitors cannot see decisions, so the decision filters do not apply to them.
+  const f=!S.isComm&&['UNDECIDED','KEEP','RELEASE'].includes(CD.filter)?'ALL':CD.filter,q=CD.search;
+  if(!S.isComm&&!CD.players.length){
+    const g=document.getElementById('cd-grid');
+    if(g) g.innerHTML='<div style="text-align:center;padding:40px;color:#7a90aa">Contract decisions for this team are visible to commissioners only.</div>';
+    return;
+  }
   if(f==='FA')        players=players.filter(p=>p.contract_type==='FA');
   if(f==='Minor')     players=players.filter(p=>p.contract_type==='Minor');
   if(f==='REAL')      players=players.filter(p=>p.updated_salary>2000000);
@@ -5476,8 +5505,8 @@ function cdCard(p){
     ${hasMkt ? mktCol : ''}
 
     <!-- Col 4: Decision, plus buttons for commissioners -->
-    <div class="viewer-only" style="font-size:11px;font-weight:600;text-align:center;color:${dec==='KEEP'?'#4ade80':dec==='RELEASE'?'#f87171':'#7a90aa'}">
-      ${dec==='KEEP'?keepLbl:dec==='RELEASE'?relLbl:'Undecided'}</div>
+    <div class="viewer-only" style="font-size:11px;font-weight:600;text-align:center;color:#7a90aa">
+      Decision: commissioners only</div>
     <div class="comm-only" style="display:flex;flex-direction:column;gap:5px">
       <button class="cd-btn cd-btn-k ${dec==='KEEP'?'on':''}"
         data-player="${safe}" data-cd-action="KEEP">${keepLbl}</button>

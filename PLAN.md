@@ -13,11 +13,12 @@ This plan covers the website in this repo only. The data pipeline is planned sep
 | Team owner or visitor | Everyone else | No, view only | No | No |
 
 - Website access and developer access are separate. Being a commissioner never grants GitHub or Supabase access.
-- All three commissioners have the same permissions on the website.
+- Contract decisions and reputation scores are visible to commissioners only.
+- Commissioners can save the same league data. Owner profiles are private to the commissioner who owns that team.
 
 ### Sign-in
 
-Status: built, not live. It still needs a Discord application, the Supabase settings and the launch checks below.
+Status: working for the first commissioner. The site is not published yet; the launch checks below remain.
 
 - Commissioners sign in with Discord, through Supabase. Viewing needs no account.
 - Signing in with Discord proves who someone is. It does not make them a commissioner.
@@ -29,7 +30,7 @@ Status: built, not live. It still needs a Discord application, the Supabase sett
 ### Adding a commissioner
 
 1. A developer creates their Supabase account, using the verified email on their Discord account.
-2. A developer adds that account to the commissioners list.
+2. A developer adds that account to the commissioners list, with the teams they own.
 3. They sign in with Discord and confirm that the site shows "commissioner".
 
 ### Removing a commissioner
@@ -39,8 +40,8 @@ Status: built, not live. It still needs a Discord application, the Supabase sett
 
 ### Before launch
 
-- [ ] Public sign-ups are off in Supabase
-- [ ] Commissioner database rules are in place
+- [x] Public sign-ups are off in Supabase
+- [x] Commissioner database rules are in place
 - [ ] The site has a permanent web address, and only that address is allowed as a sign-in redirect
 - [ ] All three commissioners can sign in and save
 - [ ] A Discord account that is not on the list cannot save
