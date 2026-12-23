@@ -17,7 +17,7 @@ This plan covers the website in this repo only. The data pipeline is planned sep
 
 ### Sign-in
 
-Status: planned. The first version of sign-in uses email and password; Discord replaces it.
+Status: built, not live. It still needs a Discord application, the Supabase settings and the launch checks below.
 
 - Commissioners sign in with Discord, through Supabase. Viewing needs no account.
 - Signing in with Discord proves who someone is. It does not make them a commissioner.

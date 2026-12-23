@@ -360,10 +360,6 @@ input[type=text]:focus,select:focus{outline:none;border-color:#2a78d6}
 /* Edit controls exist only for a signed-in commissioner. The database enforces this; the CSS just keeps the page honest. */
 body:not(.is-comm) .comm-only{display:none!important}
 body.is-comm .viewer-only{display:none!important}
-#signInDialog{background:#0b1627;border:1px solid #1a2840;border-radius:8px;padding:22px;width:320px;max-width:92vw;color:#cdd6e8;margin:auto}
-#signInDialog::backdrop{background:rgba(0,0,0,.6)}
-#signInDialog label{display:block;font-size:11px;color:#9aaabb;margin:10px 0 4px}
-#signInDialog input{width:100%;box-sizing:border-box;background:#07101e;border:1px solid #1a2840;color:#cdd6e8;padding:8px 10px;border-radius:5px;font-size:13px}
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"
@@ -384,26 +380,10 @@ body.is-comm .viewer-only{display:none!important}
   <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
     <span style="font-size:10px;color:#7a8ea8" id="dataAge"></span>
     <button class="btn btn-secondary" id="testConnBtn" style="font-size:11px;padding:5px 12px">Connect</button>
-    <span style="font-size:10px;color:#7a8ea8" id="authLabel"></span>
-    <button class="btn btn-secondary" id="authBtn" onclick="authButton()" style="font-size:11px;padding:5px 12px">Sign in</button>
+    <span role="status" style="font-size:10px;color:#7a8ea8;max-width:340px" id="authLabel"></span>
+    <button class="btn btn-secondary" id="authBtn" onclick="authButton()" title="Commissioners only. Everyone can view without signing in." style="font-size:11px;padding:5px 12px">Commissioner sign-in</button>
   </div>
 </div>
-
-<dialog id="signInDialog" aria-labelledby="signInTitle">
-  <form id="signInForm">
-    <div id="signInTitle" style="font-size:14px;font-weight:600;color:#e8f0fe">Commissioner sign-in</div>
-    <div style="font-size:11px;color:#7a90aa;margin-top:4px">Only needed to save changes. Everyone can view without signing in.</div>
-    <label for="signInEmail">Email</label>
-    <input type="email" id="signInEmail" autocomplete="username" required>
-    <label for="signInPassword">Password</label>
-    <input type="password" id="signInPassword" autocomplete="current-password" required>
-    <div id="signInErr" role="alert" style="color:#f87171;font-size:11px;margin-top:8px;min-height:14px"></div>
-    <div style="display:flex;gap:8px;margin-top:8px">
-      <button type="submit" class="btn btn-primary" id="signInSubmit" style="font-size:12px;padding:7px 16px">Sign in</button>
-      <button type="button" class="btn btn-secondary" onclick="document.getElementById('signInDialog').close()" style="font-size:12px;padding:7px 12px">Cancel</button>
-    </div>
-  </form>
-</dialog>
 
 <div class="steps">
   <div class="step active" id="s-ts" data-panel="panel-ts">📊 Team Summary<span class="step-desc">Standings · KPIs · roster health</span></div>
@@ -1567,7 +1547,7 @@ body.is-comm .viewer-only{display:none!important}
 
     <div class="viewer-only" style="padding:16px;text-align:center">
       <div style="font-size:12px;color:#7a90aa;margin-bottom:10px">🔒 Commissioner sign-in required for admin tools</div>
-      <button class="btn btn-primary" onclick="openSignIn()" style="font-size:12px;padding:6px 14px">Sign in</button>
+      <button class="btn btn-primary" onclick="openSignIn()" style="font-size:12px;padding:6px 14px">Sign in with Discord</button>
     </div>
 
     <!-- Admin content -->
@@ -1923,7 +1903,7 @@ async function sbRpc(fn, args) {
 
 // ══ SIGN-IN ══════════════════════════════════════════════════
 // Hiding controls is a convenience. The database decides who can write.
-let authClient = null, authEmail = '';
+let authClient = null, authEmail = '', authNotice = '';   // authNotice: why the last sign-in failed
 function authInit() {
   if (typeof supabase === 'undefined') {
     document.getElementById('authBtn').disabled = true;
@@ -1931,11 +1911,35 @@ function authInit() {
     return;
   }
   S.tokenBase = S.url;
-  authClient = supabase.createClient(S.url, S.key, {auth:{detectSessionInUrl:false}});
+  authNotice = authReturnError();
+  // PKCE: Discord sends back a one-time code, so the session token never appears in the address bar.
+  authClient = supabase.createClient(S.url, S.key, {auth:{flowType:'pkce', detectSessionInUrl:true}});
+  authClient.auth.initialize().then(({ error }) => {
+    if (error) { console.error('[sign-in]', error); authSay('Sign-in did not finish — try again'); }
+  });
   authClient.auth.onAuthStateChange((event, session) => {
     // Supabase warns against awaiting its own calls inside this callback, so defer the check.
     setTimeout(() => authApply(session, event), 0);
   });
+}
+function authSay(msg) {
+  authNotice = msg;
+  document.getElementById('authLabel').textContent = msg;
+}
+// Reads and clears an error that a failed sign-in left in the address. The wording is ours:
+// anyone can craft a link, so text from the address is never shown.
+function authReturnError() {
+  const u = new URL(location.href), h = new URLSearchParams(u.hash.slice(1));
+  const get = k => u.searchParams.get(k) || h.get(k);
+  if (!get('error') && !get('error_code')) return '';
+  const code = get('error_code') || get('error');
+  console.error('[sign-in]', code, get('error_description'));
+  ['error','error_code','error_description','sb'].forEach(k => u.searchParams.delete(k));
+  u.hash = '';
+  history.replaceState(null, '', u);
+  if (code === 'signup_disabled') return 'That Discord account is not set up for this site';
+  if (code === 'access_denied') return 'Discord sign-in was cancelled or refused';
+  return 'Discord sign-in failed — try again';
 }
 async function authRefresh() {
   if (!authClient) return;
@@ -1960,8 +1964,9 @@ async function authApply(session, event) {
   if (S.token !== token) return;
   S.isComm = answer === true;
   authEmail = session && session.user ? session.user.email : '';
-  document.getElementById('authBtn').textContent = token ? 'Sign out' : 'Sign in';
-  document.getElementById('authLabel').textContent = !token ? ''
+  document.getElementById('authBtn').textContent = token ? 'Sign out' : 'Commissioner sign-in';
+  if (token) authNotice = '';
+  document.getElementById('authLabel').textContent = !token ? authNotice
     : S.isComm ? authEmail+' · commissioner'
     : answer === null ? authEmail+' · could not confirm commissioner access — view only'
     : authEmail+' · not a commissioner — view only';
@@ -1982,30 +1987,26 @@ async function authApply(session, event) {
   }
   if (S.isComm !== was && document.getElementById('panel-cd').classList.contains('active')) cdRender();
 }
-function openSignIn() {
-  document.getElementById('signInErr').textContent = '';
-  document.getElementById('signInDialog').showModal();
+async function openSignIn() {
+  if (S.token) return;   // signed in without commissioner access: the label already says so
+  if (!authClient) { authSay('Sign-in is unavailable — reload the page'); return; }
+  if (!location.protocol.startsWith('http')) { authSay('Sign-in works only on the published site, not on a downloaded copy'); return; }
+  authSay('Opening Discord…');
+  try {
+    // Check first: if Discord is not switched on, Supabase would show a page of raw JSON.
+    const r = await fetch(S.tokenBase+'/auth/v1/settings', {headers:{apikey:S.key}});
+    const on = r.ok && ((await r.json()).external || {}).discord;
+    if (!on) { authSay('Discord sign-in is not switched on yet'); return; }
+    const { error } = await authClient.auth.signInWithOAuth({
+      provider:'discord', options:{redirectTo: location.origin+location.pathname}});
+    if (error) authSay('Discord sign-in failed: '+error.message);
+  } catch(e) { authSay('Could not reach sign-in — check your connection'); }
 }
 async function authButton() {
   if (!S.token) { openSignIn(); return; }
   const { error } = await authClient.auth.signOut({scope:'local'});
   if (error) document.getElementById('authLabel').textContent = 'Sign-out failed: '+error.message;
 }
-async function authSubmit(e) {
-  e.preventDefault();
-  const err = document.getElementById('signInErr'), btn = document.getElementById('signInSubmit');
-  const pw = document.getElementById('signInPassword');
-  if (!authClient) { err.textContent = 'Sign-in is unavailable — reload the page'; return; }
-  err.textContent = ''; btn.disabled = true;
-  try {
-    const { error } = await authClient.auth.signInWithPassword({
-      email: document.getElementById('signInEmail').value.trim(), password: pw.value });
-    if (error) err.textContent = error.message;
-    else document.getElementById('signInDialog').close();
-  } catch(e2) { err.textContent = e2.message; }
-  pw.value = ''; btn.disabled = false;
-}
-
 // ══ CONNECTION ═══════════════════════════════════════════════
 async function testConn() {
   const url = document.getElementById('sbUrl').value.trim();
@@ -4597,10 +4598,9 @@ document.addEventListener('DOMContentLoaded', function() {
   S.url=document.getElementById('sbUrl').value;
   S.key=document.getElementById('sbKey').value;
   S.myTeam=document.getElementById('myTeamSelect').value||'BDE';
-  document.getElementById('signInForm').addEventListener('submit', authSubmit);
   authInit();
   // Start on Analysis tab — Admin is the discrete tab on the right
-  goStep(3);
+  goPanel('panel-ta');
   // refreshTeamLabels defined at module scope below
   document.getElementById('myTeamSelect').addEventListener('change',function(){
     S.myTeam=this.value;
