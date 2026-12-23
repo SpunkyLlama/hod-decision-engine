@@ -1784,40 +1784,8 @@ function dynastyValue(p) {
 } // arrays of player objects
 
 // ══ CONSTANTS ════════════════════════════════════════════════
-const REVEALED = {
-  PALADINS:{horizon:'long',asset:'prospects',need:'pitching'},
-  DEATHSTROKE:{horizon:'unknown',asset:'unknown',need:'unknown'},
-  RIDDLE:{horizon:'unknown',asset:'both',need:'pitching'},
-};
-// Archetype assessments — BDE's intel only
-// Other users start with Unknown and build their own assessments via behavioral evidence
-const ARCH_BY_OWNER = {
-  BDE: {
-    PALADINS:'NameCollector',DEATHSTROKE:'RiskAverse',XENOMORPH:'Quant',
-    RIDDLE:'Quant',MASTERCHIEF:'GutFeel',RICKGRIMES:'Moderate',
-    PRIMEEVILS:'NameCollector',STARLORD:'GutFeel',DUKENUKEM:'NameCollector',
-    CRAZYHORSE:'GutFeel',HARU:'Unknown',MILLERS:'RiskAverse',IRONFIST:'RiskAverse',
-  }
-};
-function getArch(cpTeam) {
-  const mt = myTeam();
-  return (ARCH_BY_OWNER[mt] && ARCH_BY_OWNER[mt][cpTeam]) || 'Unknown';
-}
-// Intel gathered by BDE owner — only pre-fills when user selects BDE as their team
-// Other owners start with a clean slate and fill in their own intel
-const OWNER_INTEL = {
-  BDE: {
-    PALADINS:{horizon:'long',year:'2027',asset:'prospects',need:'pitching',
-              risk:'ceiling',injury:'prefer_upside',cap:'healthy',motivation:'build_future'},
-    DEATHSTROKE:{cap:'over',motivation:'cap_relief',response:'silent',history:'no_history'},
-    RIDDLE:{response:'counter',history:'no_history'},
-  }
-};
-// Returns known intel for a given counterparty, from the current user's perspective
-function getOwnerIntel(cpTeam) {
-  const mt = myTeam();
-  return (OWNER_INTEL[mt] && OWNER_INTEL[mt][cpTeam]) || {};
-}
+// This file is public, so it holds no assessments of other owners. Every style starts as Unknown.
+function getArch() { return 'Unknown'; }
 
 // ══ NAVIGATION ═══════════════════════════════════════════════
 function goPanel(panelId) {
@@ -2867,8 +2835,6 @@ function loadProfileData() {
   Object.keys(profState).forEach(k=>profState[k]=null);
   document.querySelectorAll('.schism').forEach(el=>{el.textContent='';el.className='schism';});
   document.getElementById('profilerRec').style.display='none';
-  const pf=getOwnerIntel(team);
-  if(Object.keys(pf).length) setTimeout(()=>{Object.entries(pf).forEach(([k,v])=>setQ('cp',k,v,team));updateRec();},50);
 }
 
 function setQ(prefix,key,val,team) {
@@ -2877,16 +2843,6 @@ function setQ(prefix,key,val,team) {
   const g=document.getElementById(prefix+'-q-'+key);
   if(g){g.querySelectorAll('.qbtn').forEach(b=>b.classList.remove('selected'));
     const t=g.querySelector('[data-qval="'+val+'"]');if(t)t.classList.add('selected');}
-  if(prefix==='cp'&&team){
-    const rev=REVEALED[team]||{};
-    const el=document.getElementById('cp-schism-'+key);
-    if(el&&rev[key]&&rev[key]!=='unknown'){
-      el.className='schism '+(val!==rev[key]?'schism-high':'schism-ok');
-      el.textContent=val!==rev[key]
-        ?'⚠ Schism: stated "'+val+'" vs observed "'+rev[key]+'"'
-        :'✓ Consistent with observed behavior';
-    }
-  }
 }
 
 function updateRec() {
@@ -4875,7 +4831,7 @@ async function loadCpContextCard(cpKey) {
       }
     }
   }
-  // Fallback to ARCH_BY_OWNER
+  // No saved profile: fall back to the trading style
   if (focus === '—') {
     const arch = getArch(cpKey);
     focus = ARCH_FOCUS_MAP[arch] || '—';
