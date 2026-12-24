@@ -25,7 +25,7 @@ This plan covers the website in this repo only. The data pipeline is planned sep
 
 ### Sign-in
 
-Status: live at https://spunkyllama.github.io/hod-decision-engine/. Two commissioners have access. The third is added once testing is done.
+Status: live. Two commissioners have access. The third is added once testing is done.
 
 - Commissioners sign in with Discord, through Supabase. Viewing needs no account.
 - Signing in with Discord proves who someone is. It does not make them a commissioner.
@@ -55,7 +55,7 @@ Status: live at https://spunkyllama.github.io/hod-decision-engine/. Two commissi
 
 ## Front page
 
-Status: planned. Details for the front page and the Hoops site are in https://github.com/SpunkyLlama/hod-decision-engine/issues/5.
+Status: built. Details for the front page and the Hoops site are in https://github.com/SpunkyLlama/hod-decision-engine/issues/5.
 
 Visitors land on a page with one icon for each league and pick where to go.
 
@@ -66,8 +66,8 @@ Visitors land on a page with one icon for each league and pick where to go.
 | Football | [GM Desk](https://benjamininja.github.io/Python-PowerBI-DynastyFantasyFootball/), built by benjamininja, as a plain link. Nothing from it is copied or hosted here. |
 
 - The page is static and needs no sign-in.
-- The front page takes over the site's main address, and baseball moves to its own page, such as `/baseball/`.
-- Moving baseball changes where Discord sends people after sign-in. Allow the new address in Supabase before the move, and test sign-in after it.
+- The front page takes over the site's main address, and baseball moves to `/baseball/`.
+- Moving baseball changes where Discord sends people after sign-in. If a sign-in lands on the front page, the front page passes it on to baseball. Also allow `https://spunkyllama.github.io/hod-decision-engine/baseball/` in Supabase, so it goes there directly.
 - Each page links back to the front page. The football site links back only if benjamininja wants to add that.
 
 Done when: all three icons open the right site on a phone and a computer, and commissioner sign-in still works at the new baseball address.
@@ -75,11 +75,10 @@ Done when: all three icons open the right site on a phone and a computer, and co
 To decide:
 
 - [ ] Confirm with benjamininja that GM Desk is the right page to link to
-- [ ] Icons for the three leagues. Avoid official league and team logos, which are trademarked.
 
 ## Hoops site
 
-Status: planned. The data is already in Supabase: 28 teams in two divisions, with standings, rosters, salaries, contract types and draft picks.
+Status: first version built. The data is already in Supabase: 28 teams in two divisions, with standings, rosters, salaries, contract types and draft picks.
 
 First version, view only:
 
@@ -90,7 +89,7 @@ First version, view only:
 
 Rules:
 
-- It lives in this repo at its own address, such as `/hoops/`, and shares the baseball site's look.
+- It lives in this repo at its own address, `/hoops/`, and shares the baseball site's look.
 - It reads only data that visitors are already allowed to see. It needs no sign-in and saves nothing.
 - It shows when the data was last updated.
 - Baseball calculations are not reused. Projections, trade values and scoring are specific to baseball.
@@ -99,7 +98,7 @@ Done when: every one of the 28 teams opens with its current roster, and the tota
 
 To decide:
 
-- [ ] The name shown on the site
+- [ ] The name shown on the site. It says "Hoops" for now.
 
 Later, as separate work: contract decisions for Hoops. They need Hoops contract rules and their own tables, and commissioner access must be set per league first, because today it covers everything.
 
