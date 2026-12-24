@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hoops: standings, rosters and picks</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#e2e4ee;font-size:14px;line-height:1.45;max-width:1080px;margin:0 auto;padding:20px}
+a{color:#7ab3f5;text-decoration:none}a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #7ab3f5;outline-offset:2px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:26px;font-weight:700;letter-spacing:-.3px}
+h2{font-size:18px;font-weight:650;margin:0 0 10px;text-wrap:balance}
+h3{font-size:14px;font-weight:650;color:#c0c4d4;margin:22px 0 6px}
+.dim{color:#8a9ab0}
+nav{display:flex;gap:4px;border-bottom:2px solid #1e2535;margin-bottom:20px;overflow-x:auto}
+nav a{padding:10px 16px;color:#9aaabb;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+nav a:hover{color:#e2e4ee;text-decoration:none}
+nav a[aria-current]{color:#f0a060;border-color:#e0792f}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;font-weight:600;color:#8a9ab0;padding:7px 8px;border-bottom:2px solid #1e2535;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #1a2130}
+tbody tr:hover td{background:#111720}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+input,select{background:#111720;border:1px solid #2a3850;border-radius:6px;color:#e2e4ee;font:inherit;font-size:16px;padding:8px 10px;max-width:100%}
+input{flex:1 1 220px;max-width:340px}
+dl{display:flex;flex-wrap:wrap;gap:12px 32px;margin:4px 0 8px}
+dt{font-size:12px;color:#8a9ab0}dd{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.msg{padding:48px 16px;text-align:center;color:#9aaabb}
+button{background:#2a78d6;color:#fff;border:0;border-radius:6px;font:inherit;font-weight:600;padding:8px 16px;margin-top:12px;cursor:pointer}
+ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px 20px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}body{padding:16px}.wide{display:none}td,th{padding:8px 6px}}
+</style>
+</head>
+<body>
+<header>
+  <div><a href="../">← All leagues</a><h1>Hoops</h1></div>
+  <div class="dim" id="age"></div>
+</header>
+<nav aria-label="Hoops pages">
+  <a href="#standings">Standings</a><a href="#teams">Teams</a><a href="#players">Players</a><a href="#draft">Draft</a>
+</nav>
+<main id="main" aria-live="polite"><p class="msg">Loading…</p></main>
+<script>
+// Read only. This is the site's public key: the database decides what it can read.
+const API = 'https://rlwidfirrdwolaywjpca.supabase.co/rest/v1/';
+const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJsd2lkZmlycmR3b2xheXdqcGNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MzU4MjQsImV4cCI6MjA5NTQxMTgyNH0.OFUPCldB5T91_brqxaSWOBFzgK0as-jGGcNy-AKhGwU';
+// Filter by league, never by season: Fantrax gives Hoops and last season's baseball the same year.
+const LEAGUE = 'p5pgetzsmqlu7ool';
+const D = {};
+const main = document.getElementById('main');
+
+const ESC = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ESC[c]);
+const money = v => '$' + (Number(v) / 1e6).toFixed(1) + 'M';
+const num = v => Number(v).toLocaleString('en-US', {maximumFractionDigits: 1});
+const name = v => { const [last, first] = String(v ?? '').split(', '); return first ? first + ' ' + last : last; };
+const plain = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const teamLink = t => `<a href="#team=${encodeURIComponent(t.team_id)}">${esc(t.team_name)}</a>`;
+
+async function load(view, order) {
+  const rows = [], size = 1000;
+  for (let at = 0; ; at += size) {   // Supabase returns at most 1,000 rows at a time
+    const r = await fetch(`${API}${view}?league_id=eq.${LEAGUE}&order=${order}&limit=${size}&offset=${at}`, {headers: {apikey: KEY}});
+    if (!r.ok) throw new Error(view + ' ' + r.status);
+    const page = await r.json();
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}
+async function start() {
+  main.innerHTML = '<p class="msg">Loading…</p>';
+  try {
+    const [standings, rosters, draft, picks] = await Promise.all([
+      load('v_api_standings', 'rank,team_id'), load('v_api_rosters', 'team_id,player_id'),
+      load('v_api_draft_results', 'division,round,pick'), load('v_api_draft_picks', 'year,round,original_team_id')]);
+    for (const r of [...standings, ...rosters, ...draft]) r.division = String(r.division ?? '').trim();   // Fantrax pads these
+    Object.assign(D, {standings, rosters, draft, picks});
+  } catch (e) {
+    console.error(e);
+    main.innerHTML = '<p class="msg">The league data did not load.<br><button onclick="start()">Try again</button></p>';
+    return;
+  }
+  if (!D.standings.length) { main.innerHTML = '<p class="msg">No league data yet.</p>'; return; }
+  D.divisions = [...new Set(D.standings.map(t => t.division))].sort();
+  D.team = Object.fromEntries(D.standings.map(t => [t.team_id, t]));
+  for (const div of D.divisions) D.standings.filter(t => t.division === div).forEach((t, i) => { t.place = i + 1; });
+  const at = new Date(Math.min(...[D.standings, D.rosters].filter(x => x.length).map(x => new Date(x[0].loaded_at))));
+  document.getElementById('age').textContent = 'Fantrax data from ' + at.toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+  show();
+}
+
+function show() {
+  if (!D.standings) return;
+  const [page, id] = location.hash.slice(1).split('=');
+  const teamId = decodeURIComponent(id || '');
+  const tab = page === 'team' ? 'teams' : ['teams', 'players', 'draft'].includes(page) ? page : 'standings';
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (tab === 'teams') showTeam(D.team[teamId] || D.standings[0]);
+  else ({standings: showStandings, players: showPlayers, draft: showDraft})[tab]();
+}
+
+function showStandings() {
+  main.innerHTML = '<div class="two">' + D.divisions.map(div => `<section><h2>${esc(div)} division</h2><div class="scroll"><table>
+    <thead><tr><th class="n">#</th><th>Team</th><th class="n">Record</th><th class="n">Points for</th></tr></thead><tbody>` +
+    D.standings.filter(t => t.division === div).map(t => `<tr><td class="n dim">${t.place}</td><td>${teamLink(t)}</td>
+      <td class="n">${esc(t.record)}</td><td class="n">${num(t.total_points_for)}</td></tr>`).join('') +
+    '</tbody></table></div></section>').join('') + '</div>';
+}
+
+function showTeam(t) {
+  const roster = D.rosters.filter(p => p.team_id === t.team_id).sort((a, b) => b.salary - a.salary);
+  const groups = [['ACTIVE', 'Active'], ['RESERVE', 'Reserve'], ['INJURED_RESERVE', 'Injured reserve'], ['MINORS', 'Minors']];
+  const known = groups.map(g => g[0]);
+  for (const s of new Set(roster.map(p => p.status))) if (!known.includes(s)) groups.push([s, s]);
+  const picks = D.picks.filter(p => p.current_team_id === t.team_id);
+  const gone = D.picks.filter(p => p.original_team_id === t.team_id && p.current_team_id !== t.team_id);
+  const total = roster.reduce((s, p) => s + Number(p.salary), 0);
+  main.innerHTML = `<div class="bar"><label for="pick" class="dim">Team</label><select id="pick">` +
+    D.divisions.map(div => `<optgroup label="${esc(div)}">` + D.standings.filter(x => x.division === div)
+      .sort((a, b) => a.team_name.localeCompare(b.team_name))
+      .map(x => `<option value="${esc(x.team_id)}"${x === t ? ' selected' : ''}>${esc(x.team_name)}</option>`).join('') + '</optgroup>').join('') +
+    `</select></div><h2>${esc(t.team_name)}</h2><dl>
+      <div><dt>Record</dt><dd>${esc(t.record)}</dd></div>
+      <div><dt>${esc(t.division)} division</dt><dd>#${t.place}</dd></div>
+      <div><dt>Points for</dt><dd>${num(t.total_points_for)}</dd></div>
+      <div><dt>Players</dt><dd>${roster.length}</dd></div>
+      <div><dt>Total salary</dt><dd>${money(total)}</dd></div></dl>` +
+    groups.map(([key, label]) => {
+      const rows = roster.filter(p => p.status === key);
+      return !rows.length ? '' : `<h3>${esc(label)} <span class="dim">${rows.length}</span></h3><div class="scroll"><table>
+        <thead><tr><th>Player</th><th>Position</th><th>Contract</th><th class="n">Salary</th></tr></thead><tbody>` +
+        rows.map(p => `<tr><td>${esc(name(p.player_name))}</td><td>${esc(p.position)}</td><td>${esc(p.contract)}</td><td class="n">${money(p.salary)}</td></tr>`).join('') +
+        '</tbody></table></div>';
+    }).join('') +
+    `<h3>Future draft picks <span class="dim">${picks.length}</span></h3>` +
+    [...new Set(picks.map(p => p.year))].map(y => `<ul><li class="dim">${esc(y)}</li>` + picks.filter(p => p.year === y).map(p =>
+      `<li>Round ${esc(p.round)}${p.original_team_id === t.team_id ? '' : ` <span class="dim">from ${esc(p.original_team_name)}</span>`}</li>`).join('') + '</ul>').join('') +
+    (gone.length ? `<p class="dim" style="margin-top:8px">Traded away: ${gone.map(p => `${esc(p.year)} round ${esc(p.round)} to ${esc(p.current_team_name)}`).join('; ')}</p>` : '');
+  document.getElementById('pick').onchange = e => { location.hash = 'team=' + encodeURIComponent(e.target.value); };
+}
+
+const divisionSelect = id => `<select id="${id}" aria-label="Division"><option value="">Both divisions</option>${D.divisions.map(d => `<option>${esc(d)}</option>`).join('')}</select>`;
+
+function showPlayers() {
+  main.innerHTML = `<div class="bar"><input id="q" type="search" placeholder="Player or team" aria-label="Search by player or team">${divisionSelect('div')}<span class="dim" id="count"></span></div>
+    <div class="scroll"><table><thead><tr><th>Player</th><th class="wide">Position</th><th>Team</th><th>Division</th><th class="wide">Contract</th><th class="n">Salary</th></tr></thead><tbody id="rows"></tbody></table></div>`;
+  const all = [...D.rosters].sort((a, b) => b.salary - a.salary || name(a.player_name).localeCompare(name(b.player_name)));
+  const draw = () => {
+    const q = plain(document.getElementById('q').value.trim()), div = document.getElementById('div').value;
+    const hit = all.filter(p => (!div || p.division === div) && (!q || plain(name(p.player_name)).includes(q) || plain(p.player_name).includes(q) || plain(p.team_name).includes(q)));
+    document.getElementById('count').textContent = hit.length > 100 ? `Top 100 of ${hit.length} by salary` : `${hit.length} roster spot${hit.length === 1 ? '' : 's'}`;
+    document.getElementById('rows').innerHTML = hit.slice(0, 100).map(p => `<tr><td>${esc(name(p.player_name))}</td><td class="wide">${esc(p.position)}</td><td>${teamLink(p)}</td>
+      <td>${esc(p.division)}</td><td class="wide">${esc(p.contract)}</td><td class="n">${money(p.salary)}</td></tr>`).join('') || '<tr><td colspan="6" class="msg">No players match</td></tr>';
+  };
+  document.getElementById('q').oninput = draw; document.getElementById('div').onchange = draw; draw();
+}
+
+function showDraft() {
+  const rounds = [...new Set(D.draft.map(p => p.round))].sort((a, b) => a - b);
+  if (!rounds.length) { main.innerHTML = '<p class="msg">No draft results yet.</p>'; return; }
+  main.innerHTML = `<div class="bar"><label for="round" class="dim">Round</label><select id="round">${rounds.map(r => `<option>${esc(r)}</option>`).join('')}</select></div><div class="two" id="boards"></div>`;
+  const draw = () => {
+    const r = Number(document.getElementById('round').value);
+    document.getElementById('boards').innerHTML = D.divisions.map(div => `<section><h2>${esc(div)} division</h2><div class="scroll"><table>
+      <thead><tr><th class="n">Pick</th><th>Player</th><th>Team</th></tr></thead><tbody>` +
+      D.draft.filter(p => p.division === div && p.round === r).map(p => `<tr><td class="n dim">${esc(p.pick)}</td><td>${esc(name(p.player_name))}</td><td>${teamLink(p)}</td></tr>`).join('') +
+      '</tbody></table></div></section>').join('');
+  };
+  document.getElementById('round').onchange = draw; draw();
+}
+
+addEventListener('hashchange', () => { show(); scrollTo(0, 0); });
+start();
+</script>
+</body>
+</html>
