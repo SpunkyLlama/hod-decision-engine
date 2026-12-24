@@ -55,7 +55,7 @@ Status: live at https://spunkyllama.github.io/hod-decision-engine/. Two commissi
 
 ## Front page
 
-Status: planned.
+Status: planned. Details for the front page and the Hoops site are in https://github.com/SpunkyLlama/hod-decision-engine/issues/5.
 
 Visitors land on a page with one icon for each league and pick where to go.
 
@@ -85,7 +85,8 @@ First version, view only:
 
 - Standings by division
 - A page for each team: record, points, roster, salaries, contract types and draft picks
-- Search for a player to see which team has them
+- Draft results
+- Search for a player to see which teams have them. The same player can be on one team in each division, so always show the division.
 
 Rules:
 
@@ -99,7 +100,8 @@ Done when: every one of the 28 teams opens with its current roster, and the tota
 To decide:
 
 - [ ] The name shown on the site
-- [ ] Whether Hoops needs cap limits or contract decisions later. If it does, commissioner access must be set per league first, because today it covers everything.
+
+Later, as separate work: contract decisions for Hoops. They need Hoops contract rules and their own tables, and commissioner access must be set per league first, because today it covers everything.
 
 ## Owner sign-in and decision submissions
 
